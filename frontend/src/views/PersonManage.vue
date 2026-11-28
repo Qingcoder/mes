@@ -341,6 +341,7 @@
         </div>
         <p class="qr-sub">用手机扫描该二维码，即可快捷登录操作员端，无需输入账号密码。</p>
         <div class="qr-image"><img :src="qrDataUrl" alt="账户登录二维码" /></div>
+        <p class="qr-url">手机需连同一 Wi-Fi：<a :href="qrUrl" target="_blank" rel="noopener">{{ qrUrl }}</a></p>
         <div class="qr-identity">
           <span class="qr-avatar">{{ (qrPerson.name || qrPerson.username || '用')[0] }}</span>
           <div>
@@ -411,6 +412,7 @@ const detailModule = ref<any>(null)
 const detailSelected = ref<string[]>([])
 const qrPerson = ref<any>(null)
 const qrDataUrl = ref('')
+const qrUrl = ref('')
 const qrNonce = ref(0)
 const router = useRouter()
 const accessRolePerms = ref<string[]>([])
@@ -740,7 +742,8 @@ async function renderQr() {
     role: String(qrPerson.value.role || ''),
     v: String(qrNonce.value),
   })
-  qrDataUrl.value = await QRCode.toDataURL(`${origin}/m/login?${params.toString()}`, {
+  qrUrl.value = `${origin}/m/login?${params.toString()}`
+  qrDataUrl.value = await QRCode.toDataURL(qrUrl.value, {
     width: 260, margin: 1, color: { dark: '#1E2126', light: '#FFFFFF' },
   })
 }
@@ -979,6 +982,8 @@ th { color: var(--muted); font-weight: 600; }
 .qr-sub { font-size: 12px; color: var(--muted); margin: 8px 0 18px; line-height: 1.6; }
 .qr-image { width: 180px; height: 180px; margin: 0 auto; border: 1px solid #E8EAED; border-radius: 10px; padding: 8px; box-shadow: 0 4px 14px rgba(20,24,31,.06); }
 .qr-image img { width: 100%; height: 100%; display: block; }
+.qr-url { text-align: center; font-size: 11px; color: #9A9EA3; margin: 10px 0 0; word-break: break-all; }
+.qr-url a { color: var(--red); text-decoration: none; }
 .qr-identity { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; }
 .qr-avatar { width: 34px; height: 34px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; }
 .qr-identity b { display: block; font-size: 15px; color: #242629; }
