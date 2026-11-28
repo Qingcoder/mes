@@ -15,22 +15,29 @@
       </div>
     </div>
 
-    <button
-      v-for="(item, index) in stations"
-      :key="item.id"
-      class="m-station"
-      :class="{ done: index === 0 }"
-      type="button"
-      @click="choose(item)"
-    >
-      <span class="m-st-icon">{{ index === 0 ? '▣' : (index === 1 ? '⚙' : '✓') }}</span>
-      <span class="m-st-main">
-        <b>{{ item.name }} {{ item.code }}</b>
-        <small>编号 {{ item.code }} · {{ index === 0 ? '已完成' : '进行中' }}</small>
-      </span>
-      <span class="m-badge">{{ index === 0 ? '已完成' : '可作业' }}</span>
-      <span class="m-chevron">›</span>
-    </button>
+    <template v-if="stations.length">
+      <button
+        v-for="(item, index) in stations"
+        :key="item.id"
+        class="m-station"
+        :class="{ done: index === 0 }"
+        type="button"
+        @click="choose(item)"
+      >
+        <span class="m-st-icon">{{ index === 0 ? '▣' : (index === 1 ? '⚙' : '✓') }}</span>
+        <span class="m-st-main">
+          <b>{{ item.name }} {{ item.code }}</b>
+          <small>编号 {{ item.code }} · {{ index === 0 ? '已完成' : '进行中' }}</small>
+        </span>
+        <span class="m-badge">{{ index === 0 ? '已完成' : '可作业' }}</span>
+        <span class="m-chevron">›</span>
+      </button>
+    </template>
+    <div v-else class="m-empty">
+      <div class="m-empty-icon"><i></i><i></i><i></i><i></i></div>
+      <h3>暂无可作业站点</h3>
+      <p>当前账号未分配站点权限，<br />请联系管理员在角色或站点流程中授权</p>
+    </div>
 
     <p v-if="error" class="m-error">{{ error }}</p>
     <p class="m-count">共 {{ stations.length }} 个授权站点</p>
@@ -88,4 +95,9 @@ function choose(item: { id: string; code: string }) {
 .m-chevron { color: #D81E2E; font-size: 20px; }
 .m-error { color: #D81E2E; font-size: 13px; margin: 0 18px; }
 .m-count { text-align: center; font-size: 12px; color: #9A9EA3; margin-top: 20px; }
+.m-empty { text-align: center; padding: 120px 24px 60px; }
+.m-empty-icon { width: 92px; height: 92px; margin: 0 auto 22px; border-radius: 24px; background: #ECEFF2; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 20px; }
+.m-empty-icon i { border: 5px solid #AFB6BD; border-radius: 8px; display: block; }
+.m-empty h3 { font-size: 18px; color: #242629; margin-bottom: 10px; }
+.m-empty p { font-size: 13px; color: #9A9EA3; line-height: 1.8; }
 </style>

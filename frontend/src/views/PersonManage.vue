@@ -173,21 +173,47 @@
         </template>
 
         <template v-else-if="modal === 'access'">
-          <div class="field"><label>人员</label><b>{{ accessPerson?.name }}（{{ accessPerson?.username }}）</b></div>
-          <div class="field"><label>角色</label><b>{{ roleName(accessPerson?.role) }}</b></div>
-          <p class="hint">勾选可访问的模块，再点“详情权限”编辑子权限；保存后按人员权限覆盖角色默认权限。只能勾选当前账号已有的权限。</p>
-          <div class="module-perm-grid">
-            <div v-for="item in assignableModulePerms" :key="item.code" class="module-perm-item">
-              <label class="module-perm-main">
-                <input v-model="accessPermissions" type="checkbox" :value="item.code" />
-                <span><b>{{ item.name }}</b><small class="mono">{{ item.path }}</small></span>
-              </label>
-              <button class="link" type="button" @click="openPermissionDetail(item)">详情权限</button>
+          <div class="access-head">
+            <span class="access-avatar">{{ (accessPerson?.name || accessPerson?.username || '用')[0] }}</span>
+            <div>
+              <b>{{ accessPerson?.name || accessPerson?.username }}</b>
+              <small class="mono">{{ accessPerson?.username }}</small>
+            </div>
+            <span class="access-role">当前角色 {{ roleName(accessPerson?.role) }}</span>
+          </div>
+          <p class="access-note">角色带来的权限为「继承」，不可在此修改；仅「单独授权」项可勾选调整。保存后以本次勾选为准，清空全部勾选可恢复跟随角色。</p>
+          <div v-for="group in groupedAllPerms" :key="group.name" class="perm-group-block">
+            <b>{{ group.name }}</b>
+            <div class="perm-grid">
+              <div
+                v-for="item in group.items"
+                :key="item.code"
+                class="perm-grid-item"
+                :class="{
+                  muted: !canAssignPerm(item.code) || childLocked(item),
+                  inherited: inheritedLock(item.code),
+                  single: permStatus(item.code, accessRolePerms, accessPermissions) === '单独授权',
+                }"
+              >
+                <label>
+                  <input
+                    type="checkbox"
+                    :checked="accessPermissions.includes(item.code)"
+                    :disabled="inheritedLock(item.code) || childLocked(item) || !canAssignPerm(item.code)"
+                    @change="togglePermission(item, $event)"
+                  />
+                  {{ item.name }} <small class="mono">{{ item.code }}</small>
+                </label>
+                <span class="perm-tag" :class="permStatus(item.code, accessRolePerms, accessPermissions)">
+                  {{ permStatus(item.code, accessRolePerms, accessPermissions) }}
+                </span>
+              </div>
             </div>
           </div>
-          <div v-if="!assignableModulePerms.length" class="msg err">当前账号没有可下放的模块权限。</div>
+          <div v-if="!groupedAllPerms.length" class="msg err">权限目录加载失败。</div>
           <div v-if="permissionError" class="msg err">{{ permissionError }}</div>
           <div class="modal-foot">
+            <button class="btn" type="button" :disabled="permissionSaving" @click="resetAccessPermissions">恢复跟随角色</button>
             <button class="btn" type="button" @click="modal = ''">取消</button>
             <button class="btn primary" type="button" :disabled="permissionSaving" @click="saveAccessPermissions">{{ permissionSaving ? '保存中…' : '保存权限' }}</button>
           </div>
@@ -235,39 +261,45 @@
     </div>
 
     <div v-if="scopeOpen" class="modal-mask" @click.self="scopeOpen = false">
-      <div class="modal detail-modal" role="dialog" aria-modal="true">
-        <h3>人员详情与统筹范围</h3>
+      <div class="modal person-drawer detail-drawer" role="dialog" aria-modal="true">
+        <div class="detail-drawer-head">
+          <span class="access-avatar">{{ (scopeData?.name || scopeData?.username || '用')[0] }}</span>
+          <div>
+            <b>{{ scopeData?.name || scopeData?.username || '—' }}</b>
+            <small class="mono">{{ scopeData?.username || '—' }}</small>
+          </div>
+          <span class="access-role">{{ roleName(scopeData?.role) }}</span>
+          <span class="detail-status" :class="scopeData?.status">{{ scopeData?.status === 'active' ? '启用' : '停用' }}</span>
+          <button type="button" aria-label="关闭" @click="scopeOpen = false">✕</button>
+        </div>
         <div v-if="scopeError" class="msg err">{{ scopeError }}</div>
-        <div v-if="scopeData" class="info-grid">
-          <div><label>姓名</label><b>{{ scopeData.name || scopeData.username }}</b></div>
+        <div v-if="scopeData" class="info-grid detail-info">
           <div><label>登录账号</label><b class="mono">{{ scopeData.username }}</b></div>
           <div><label>角色</label><b>{{ roleName(scopeData.role) }}</b></div>
-          <div><label>岗位</label><b>{{ scopeData.position || '—' }}</b></div>
-          <div><label>部门</label><b>{{ scopeData.department || '—' }}</b></div>
           <div><label>上级 / 挂靠</label><b>{{ parentLabel(scopeData.parentUsername) }}</b></div>
           <div><label>状态</label><b>{{ scopeData.status === 'active' ? '启用' : '停用' }}</b></div>
-          <div><label>下属</label><b>{{ (scopeData.subordinates || []).map((s: any) => s.username).join('、') || '—' }}</b></div>
           <div><label>关联站点</label><b>{{ relationText(scopeData.relatedStations) }}</b></div>
           <div><label>关联产品</label><b>{{ relationText(scopeData.relatedProducts) }}</b></div>
           <div><label>关联设备</label><b>{{ relationText(scopeData.relatedEquipment) }}</b></div>
           <div><label>备注</label><b>{{ scopeData.notes || '—' }}</b></div>
         </div>
-        <div v-if="scopeData" class="perm-section">
-          <label>角色权限</label>
-          <div class="perm-chips">
-            <span v-for="code in scopeData.permissions || []" :key="code" class="chip mono">{{ code }}</span>
-            <span v-if="!(scopeData.permissions || []).length" class="mini">无</span>
+        <div v-if="scopeData" class="effective-section">
+          <label>当前生效权限</label>
+          <p class="effective-note">角色默认 + 人员单独授权合并后的最终权限</p>
+          <div v-for="group in groupedAllPerms" :key="group.name" class="effective-group">
+            <b>{{ group.name }}</b>
+            <div v-for="item in group.items" :key="item.code" class="effective-row">
+              <span>{{ item.name }} <small class="mono">{{ item.code }}</small></span>
+              <span class="perm-tag" :class="permStatus(item.code, scopeRolePerms, scopeData.permissions || [])">
+                {{ permStatus(item.code, scopeRolePerms, scopeData.permissions || []) }}
+              </span>
+            </div>
           </div>
         </div>
-        <div v-if="scopeData" class="perm-section">
-          <label>模块授权</label>
-          <div class="perm-chips">
-            <span v-for="(value, key) in scopeData.moduleGrants || {}" :key="String(key)" class="chip">{{ key }}</span>
-            <span v-if="!Object.keys(scopeData.moduleGrants || {}).length" class="mini">无</span>
-          </div>
-        </div>
-        <div class="modal-foot">
-          <button class="btn" type="button" @click="scopeOpen = false">关闭</button>
+        <div class="modal-foot detail-foot">
+          <button class="btn" type="button" @click="detailViewRole">查看角色</button>
+          <button class="btn" type="button" @click="detailChangeRole">改角色</button>
+          <button class="btn primary" type="button" @click="detailEditPerms">编辑权限</button>
         </div>
       </div>
     </div>
@@ -338,6 +370,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import QRCode from 'qrcode'
+import { useRouter } from 'vue-router'
 import { api, getUser } from '../api'
 import { sharedPerms } from '../stores/permStore'
 import { usePersonnel } from '../composables/usePersonnel'
@@ -372,6 +405,9 @@ const detailSelected = ref<string[]>([])
 const qrPerson = ref<any>(null)
 const qrDataUrl = ref('')
 const qrNonce = ref(0)
+const router = useRouter()
+const accessRolePerms = ref<string[]>([])
+const scopeRolePerms = ref<string[]>([])
 const form = ref<any>(emptyForm())
 const permissionTree = ref<any[]>([])
 const positionEditOpen = ref(false)
@@ -433,6 +469,81 @@ const personAssignableCodes = computed(() => {
   })
   return Array.from(codes)
 })
+const groupedAllPerms = computed(() => permissionTree.value
+  .map((group: any) => ({
+    name: String(group.name || '未分组'),
+    items: (group.children || [])
+      .filter((node: any) => !!node.permission)
+      .map((node: any) => ({
+        code: String(node.permission),
+        name: String(node.name || node.permission),
+        path: String(node.route || ''),
+        moduleKey: String(node.moduleKey || ''),
+      })),
+  }))
+  .filter((group: any) => group.items.length))
+const moduleParentByKey: Record<string, string> = {
+  dashboard: 'dashboard:view', material: 'material:manage', method: 'method:manage',
+  person: 'person:manage', environment: 'environment:manage', machine: 'machine:manage',
+}
+const allParentCodes = Object.values(moduleParentByKey)
+function canAssignPerm(code: string) { return personAssignableCodes.value.includes(code) }
+function permStatus(code: string, rolePerms: string[], effectivePerms: string[]) {
+  if (rolePerms.includes(code)) return '继承'
+  if (effectivePerms.includes(code)) return '单独授权'
+  return '未授权'
+}
+function permLabel(code: string) {
+  for (const group of groupedAllPerms.value) {
+    const hit = group.items.find((item: any) => item.code === code)
+    if (hit) return hit.name
+  }
+  return code
+}
+function parentCodeOf(item: any) {
+  const parent = moduleParentByKey[String(item.moduleKey || '')]
+  return parent && item.code !== parent ? parent : ''
+}
+function inheritedLock(code: string) { return accessRolePerms.value.includes(code) }
+function childLocked(item: any) {
+  const parent = parentCodeOf(item)
+  return !!parent && !accessPermissions.value.includes(parent)
+}
+function togglePermission(item: any, event: Event) {
+  if (inheritedLock(item.code) || childLocked(item) || !canAssignPerm(item.code)) return
+  const checked = (event.target as HTMLInputElement).checked
+  const next = new Set(accessPermissions.value.filter(code => !inheritedLock(code)))
+  if (checked) {
+    const parent = parentCodeOf(item)
+    if (parent && canAssignPerm(parent)) next.add(parent)
+    next.add(item.code)
+  } else {
+    next.delete(item.code)
+    if (allParentCodes.includes(item.code)) {
+      groupedAllPerms.value.forEach(group => group.items.forEach((child: any) => {
+        if (parentCodeOf(child) === item.code) next.delete(child.code)
+      }))
+    }
+  }
+  accessPermissions.value = Array.from(next)
+}
+function friendlyPermissionError(error: any): string {
+  const text = String(error?.message || error || '权限保存失败')
+  if (text.includes('未知权限')) return '存在系统未登记的权限项，请刷新后重试。'
+  const parentMatch = text.match(/请先勾选模块权限：(.+)/)
+  if (parentMatch) {
+    const names = parentMatch[1].split(/[,，]/).map(s => permLabel(s.trim())).join('、')
+    return `请先勾选「${names}」模块，再分配其下子权限。`
+  }
+  const deniedMatch = text.match(/当前账号不能分配未持有的权限：(.+)/)
+  if (deniedMatch) {
+    const names = deniedMatch[1].split(/[,，]/).map(s => permLabel(s.trim())).join('、')
+    return `当前账号不能分配未持有的权限：${names}。`
+  }
+  if (text.includes('系统管理员权限不可变更')) return '系统管理员权限不可变更。'
+  if (text.includes('人员记录不存在') || text.includes('账号不存在')) return '人员记录不存在，请刷新列表后重试。'
+  return text
+}
 const selectedRoleLabel = computed(() => {
   const role = roles.value.find(r => r.code === form.value.role)
   return role ? `${role.name}（${role.code}）` : '请选择角色'
@@ -599,6 +710,7 @@ async function openAccess(p: any) {
   const allowed = new Set(personAssignableCodes.value)
   accessPermissions.value = (p.permissions || []).filter((code: string) => allowed.has(code))
   modal.value = 'access'
+  try { accessRolePerms.value = await api.rolePerms(p.role || '') } catch { accessRolePerms.value = [] }
   try {
     const r: any = await api.personPermissions(p.username)
     accessPermissions.value = (r.permissions || []).filter((code: string) => allowed.has(code))
@@ -646,11 +758,26 @@ async function openScope(p: any) {
   scopeError.value = ''
   scopeData.value = null
   scopeOpen.value = true
+  try { scopeRolePerms.value = await api.rolePerms(p.role || '') } catch { scopeRolePerms.value = [] }
   try {
     scopeData.value = await api.personScope(p.username)
   } catch (e: any) {
     scopeError.value = e.message || '人员详情加载失败'
   }
+}
+function detailViewRole() {
+  scopeOpen.value = false
+  router.push('/roles')
+}
+function detailChangeRole() {
+  const p = scopeData.value
+  scopeOpen.value = false
+  if (p) openRole(p)
+}
+function detailEditPerms() {
+  const p = scopeData.value
+  scopeOpen.value = false
+  if (p) void openAccess(p)
 }
 function openRole(p: any) {
   roleEditError.value = ''
@@ -691,6 +818,17 @@ function savePermissionDetail() {
   accessPermissions.value = Array.from(current)
   detailOpen.value = false
 }
+async function resetAccessPermissions() {
+  if (!accessPerson.value) return
+  permissionError.value = ''
+  permissionSaving.value = true
+  try {
+    await api.resetPersonPermissions(accessPerson.value.username)
+    modal.value = ''
+    await reload()
+  } catch (e: any) { permissionError.value = friendlyPermissionError(e) }
+  finally { permissionSaving.value = false }
+}
 async function saveAccessPermissions() {
   if (!accessPerson.value) return
   permissionError.value = ''
@@ -700,7 +838,7 @@ async function saveAccessPermissions() {
     modal.value = ''
     await reload()
   } catch (e: any) {
-    permissionError.value = e.message || '权限保存失败'
+    permissionError.value = friendlyPermissionError(e)
   } finally {
     permissionSaving.value = false
   }
@@ -846,6 +984,48 @@ th { color: var(--muted); font-weight: 600; }
 .qr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .qr-actions .btn.primary { background: var(--red); border-color: var(--red); }
 .qr-warning { margin-top: 16px; padding: 12px; border-radius: 8px; background: #FDECEA; color: #B22A36; font-size: 11px; line-height: 1.7; }
+
+/* 权限抽屉：分组勾选 */
+.access-head, .detail-drawer-head { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid #ECEEF0; }
+.access-avatar { width: 38px; height: 38px; border-radius: 8px; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; flex: none; }
+.access-head > div, .detail-drawer-head > div { min-width: 0; flex: 1; }
+.access-head b, .detail-drawer-head b { display: block; font-size: 15px; color: #242629; }
+.access-head small, .detail-drawer-head small { display: block; font-size: 11px; color: #8B8F94; margin-top: 2px; }
+.access-role, .detail-status { padding: 3px 8px; border-radius: 10px; background: #FDECEA; color: #D81E2E; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.detail-status { background: #E8F4EE; color: #1A7A4C; }
+.detail-status.disabled { background: #F0F2F5; color: #8B8F94; }
+.access-note { margin: 12px 0 16px; padding: 10px 12px; border-radius: 7px; background: #F7F8FA; color: #6B7076; font-size: 11px; line-height: 1.7; }
+.perm-group-block { border-bottom: 1px solid #ECEEF0; padding: 12px 0; }
+.perm-group-block > b { display: block; font-size: 12px; color: #242629; margin-bottom: 8px; }
+.perm-grid { display: grid; gap: 4px; }
+.perm-grid-item { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 6px; border-radius: 6px; }
+.perm-grid-item:hover { background: #F7F8FA; }
+.perm-grid-item.muted { opacity: .55; }
+.perm-grid-item.inherited { background: #F0F2F5; border-radius: 6px; }
+.perm-grid-item.inherited input:checked { accent-color: #8B8F94; }
+.perm-grid-item.single { background: #FFF7F6; border-radius: 6px; }
+.perm-grid-item.single input { accent-color: #D81E2E; }
+.perm-grid-item input:disabled { cursor: not-allowed; }
+.perm-grid-item label { display: flex; align-items: center; gap: 7px; font-size: 12px; color: #4A4E52; cursor: pointer; min-width: 0; }
+.perm-grid-item input { width: 14px; height: 14px; accent-color: #D81E2E; }
+.perm-grid-item small { color: #9A9EA3; font-size: 10px; overflow: hidden; text-overflow: ellipsis; }
+.perm-tag { flex: none; font-size: 10px; padding: 2px 6px; border-radius: 8px; background: #F0F2F5; color: #8B8F94; }
+.perm-tag.继承 { background: #E8F4EE; color: #1A7A4C; }
+.perm-tag.单独授权 { background: #FDECEA; color: #D81E2E; }
+
+/* 人员详情抽屉 */
+.detail-drawer { width: 460px; max-width: 94vw; }
+.detail-drawer-head button { border: 0; background: transparent; color: #8B8F94; font-size: 15px; cursor: pointer; }
+.detail-info { margin-top: 14px; padding-bottom: 14px; border-bottom: 1px solid #ECEEF0; }
+.effective-section { margin-top: 14px; }
+.effective-section > label { display: block; font-size: 14px; font-weight: 700; color: #242629; }
+.effective-note { font-size: 11px; color: #9A9EA3; margin: 4px 0 12px; }
+.effective-group { margin-bottom: 12px; }
+.effective-group > b { display: block; font-size: 12px; color: #6B7076; margin-bottom: 4px; }
+.effective-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #F3F4F6; font-size: 12px; color: #4A4E52; }
+.effective-row small { color: #9A9EA3; font-size: 10px; margin-left: 4px; }
+.detail-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; }
+.detail-foot .btn.primary { background: var(--red); border-color: var(--red); }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
 .relation-block { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-top: 10px; }
 .relation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

@@ -324,6 +324,7 @@ export const api = {
   renamePersonPosition: (oldPosition: string, newPosition: string) => req<any>('/api/persons/position/rename', { oldPosition, newPosition }, 'PUT'),
   personPermissions: (username: string) => req<any>(`/api/persons/${encodeURIComponent(username)}/permissions`),
   setPersonPermissions: (username: string, permissions: string[]) => req<any>(`/api/persons/${encodeURIComponent(username)}/permissions`, { permissions }, 'PUT'),
+  resetPersonPermissions: (username: string) => req<any>(`/api/persons/${encodeURIComponent(username)}/permissions`, undefined, 'DELETE'),
   personScope: (username: string) => req<any>(`/api/persons/${encodeURIComponent(username)}/scope`),
   functionTree: () => req<any>('/api/function-tree'),
   functionRoutes: () => req<any>('/api/function-tree/routes'),

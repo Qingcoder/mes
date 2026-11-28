@@ -311,6 +311,22 @@ def save_person_permissions(
     return {"ok": True, "username": username, "permissions": permissions}
 
 
+@router.delete("/{username}/permissions")
+def reset_person_permissions(
+    username: str,
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    _require_manage(db, account)
+    target = db.query(models.Account).filter_by(username=username).first()
+    if not target:
+        raise HTTPException(404, "账号不存在")
+    if target.role == "admin":
+        raise HTTPException(400, "系统管理员权限不可变更")
+    personnel_store.clear_permission_override(username, db, account.username)
+    return {"ok": True, "username": username, "permissions": _perms_of(db, username)}
+
+
 @router.get("/{username}/permissions")
 def person_permissions(
     username: str,

@@ -120,6 +120,19 @@ def normalize_override_permissions(permissions: List[str]) -> List[str]:
     return codes
 
 
+def clear_permission_override(username: str, db, actor: str) -> None:
+    """删除人员级覆盖，使该人员重新跟随角色权限。"""
+    key = str(username or "").strip()
+    if not key:
+        raise ValueError("用户名不能为空")
+    with _LOCK:
+        config = _read_raw()
+        overrides = config.setdefault("permissionOverrides", {})
+        overrides.pop(key, None)
+        _write_raw(config)
+    write_audit(db, actor, "person.permissions.reset", key, "override removed", commit=True)
+
+
 def set_permission_override(username: str, permissions: List[str], db, actor: str) -> List[str]:
     key = str(username or "").strip()
     if not key:
