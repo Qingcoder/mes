@@ -51,7 +51,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
-from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard, ncr  # noqa: E402  扩展路由需在主应用创建后注册
+from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard, ncr, first_station  # noqa: E402  扩展路由需在主应用创建后注册
 app.include_router(unified.router)
 app.include_router(roles.router)
 app.include_router(search.router)
@@ -71,6 +71,7 @@ app.include_router(account.router)
 app.include_router(sn_library.router)
 app.include_router(quality_dashboard.router)
 app.include_router(ncr.router)
+app.include_router(first_station.router)
 
 
 get_db = deps.get_db

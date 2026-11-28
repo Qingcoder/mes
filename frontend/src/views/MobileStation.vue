@@ -3,84 +3,150 @@
     <header class="m-head">
       <button class="m-back" type="button" @click="router.push('/m/stations')">‹</button>
       <b>{{ stationLabel }}</b>
-      <span class="m-user">◎</span>
+      <span class="m-user">{{ (user?.name || '操')[0] }}</span>
     </header>
-    <div class="m-meta">操作员 {{ operator || '—' }} · 工单 {{ wo?.wo_no || '—' }} · {{ wo?.product || '—' }}</div>
+    <div class="m-meta">
+      操作员 {{ operator || '—' }} · 今日已收 {{ stats.received }} · 待测 {{ stats.pending }} · 通过 {{ stats.passed }} · 不良 {{ stats.failed }}
+    </div>
 
     <div class="m-body">
+      <div class="m-brand">
+        <svg viewBox="0 0 24 25" aria-hidden="true">
+          <rect width="24" height="25" rx="7" fill="#E61736" />
+          <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
+        </svg>
+        <div><b>戴盟</b><b>机器人</b></div>
+      </div>
+
       <section class="m-card">
         <h2>扫描或输入序列号后回车</h2>
         <div class="m-sn-row">
           <span class="m-barcode">▥</span>
           <input v-model="sn" placeholder="请输入或扫码序列号" @keyup.enter="validate" />
-          <button type="button" class="m-sn-btn" @click="scanner?.open()">⌗</button>
+          <button type="button" class="m-sn-btn" aria-label="识别序列号" @click="scanTarget = 'main'; scanner?.open()">⌗</button>
         </div>
         <div class="m-scan-btns">
-          <button type="button" @click="scanner?.open()">◉ 相机扫码</button>
-          <button type="button" @click="scanner?.open()">▧ 照片识别</button>
+          <button type="button" @click="scanTarget = 'main'; scanner?.open()">◉ 相机扫码</button>
+          <button type="button" @click="scanTarget = 'main'; scanner?.open()">▧ 照片识别</button>
         </div>
         <p v-if="successMsg" class="m-ok">✓ {{ successMsg }}</p>
         <p v-if="errorMsg" class="m-fail">! 序列号校验未通过<br /><small>{{ errorMsg }}</small></p>
       </section>
 
-      <section class="m-card">
+      <section v-if="branch === 'new'" class="m-card m-create">
+        <p class="m-notice">未建档新件，请核对型号与批次后建档</p>
+        <h2>新件建档</h2>
+        <label>序列号</label>
+        <input class="m-readonly" :value="sn" readonly />
+        <label>产品型号</label>
+        <select v-model="createProduct">
+          <option v-for="p in products" :key="p.code" :value="p.code">{{ p.name }}</option>
+        </select>
+        <small class="m-hint">前缀建议，可改选</small>
+        <label>批次</label>
+        <input v-model="createBatch" placeholder="第一批" />
+        <label>备注（选填）</label>
+        <textarea v-model="createRemark" maxlength="200" placeholder="补充说明，选填"></textarea>
+        <div class="m-card-actions">
+          <button class="m-btn cancel" type="button" @click="clearBranch">取消</button>
+          <button class="m-btn primary" type="button" :disabled="!createProduct || saving" @click="createUnit">确认建档</button>
+        </div>
+      </section>
+
+      <section v-else-if="branch === 'replace'" class="m-card m-current">
+        <p class="m-notice">旧标命中，请确认换标信息</p>
+        <h2 class="m-current-title"><i></i>旧序列号（原标，只读）</h2>
+        <p class="m-sn-value">{{ current?.sn }}</p>
+        <p class="m-hint">{{ current?.product }} · {{ current?.batch }} · 历史履历 {{ (current?.history || []).length }} 条</p>
+        <button class="m-btn primary full" type="button" @click="replaceOpen = true">开始换标</button>
+      </section>
+
+      <section v-else-if="current" class="m-card m-current">
+        <p class="m-ok silent">✓ 序列号校验通过，档案匹配</p>
         <h2 class="m-current-title"><i></i>当前序列号</h2>
-        <template v-if="snStatus">
-          <p class="m-sn-value">{{ snStatus.sn }}</p>
-          <div class="m-kv">
-            <div><label>状态</label><b class="m-tag">{{ stateLabel }}</b></div>
-            <div><label>批次</label><b>{{ wo?.batch || '—' }}</b></div>
-            <div><label>产品</label><b>{{ snStatus.productDetail?.name || wo?.product || '—' }}</b></div>
-            <div><label>工单</label><b>{{ wo?.wo_no || '—' }}</b></div>
-            <div><label>当前站</label><b>{{ stationLabel }}</b></div>
-            <div><label>配比</label><b>{{ wo?.pack_qty || 6 }} / 箱</b></div>
-          </div>
-          <div class="m-progress-head">{{ doneCount }} / {{ flow.length }} 站</div>
-          <div class="m-progress"><i :style="{ width: progress + '%' }"></i></div>
-        </template>
-        <div v-else class="m-empty-sn">
+        <p class="m-sn-value">{{ current.sn }}</p>
+        <div class="m-kv">
+          <div><label>状态</label><b class="m-tag">{{ current.stateText }}</b></div>
+          <div><label>批次</label><b>{{ current.batch || '未分批' }}</b></div>
+          <div><label>产品型号</label><b>{{ current.product || '—' }}</b></div>
+          <div><label>当前站</label><b>{{ current.station || 'OP10' }}</b></div>
+          <div><label>建档方式</label><b>{{ (current.history || []).some(h => h.kind === 'replace') ? '换标接续' : '扫码建档' }}</b></div>
+          <div><label>建档时间</label><b>{{ shortTime(current.createdAt) }}</b></div>
+        </div>
+        <details class="m-history">
+          <summary>过站记录（{{ (current.history || []).length }}）</summary>
+          <p v-for="(h, i) in current.history" :key="i">{{ h.station }} · {{ h.result }} · {{ shortTime(h.createdAt) }}</p>
+          <p v-if="!(current.history || []).length">暂无履历</p>
+        </details>
+      </section>
+
+      <section v-else class="m-card m-current">
+        <h2 class="m-current-title"><i></i>当前序列号</h2>
+        <div class="m-empty-sn">
           <span>序列号</span>
           <p>尚未扫描序列号</p>
-          <small>{{ errorMsg ? '校验失败后已清空，请重新扫码或输入' : '扫码或输入序列号后，将在此展示产品详情' }}</small>
+          <small>扫码或输入序列号后，将在此展示产品详情</small>
         </div>
       </section>
 
       <section class="m-card">
         <h2>工序流程</h2>
-        <div class="m-flow">
-          <div v-for="(step, index) in steps" :key="step.code" class="m-step" :class="step.state">
-            <span class="m-step-icon">{{ step.state === 'done' ? '✓' : (step.state === 'active' ? '◷' : '◴') }}</span>
-            <b>{{ step.code }}</b>
-            <small>{{ step.name }}</small>
-            <small class="m-step-hint">{{ step.hint }}</small>
-            <i v-if="index < steps.length - 1" class="m-line"></i>
-          </div>
+        <div class="m-flow-line">
+          <span v-for="(step, index) in flow" :key="step.code" :class="{ current: step.code === stationCode, done: index < currentIndex }">
+            {{ step.code }} {{ step.name }}
+          </span>
         </div>
+        <p class="m-repair">↳ {{ repair?.code || 'R100' }} {{ repair?.name || '维修站' }}</p>
       </section>
     </div>
 
     <div class="m-actions">
-      <button class="m-btn pass" type="button" :disabled="!snStatus || submitting" @click="pass">✓ 通过</button>
-      <button class="m-btn fail" type="button" :disabled="!snStatus || submitting" @click="ncrOpen = true">⚠ 不良</button>
+      <button class="m-btn pass" type="button" :disabled="!current || branch !== 'existing' || saving" @click="pass">✓ 通过</button>
+      <button class="m-btn fail" type="button" :disabled="!current || branch !== 'existing' || saving" @click="ncrOpen = true">⚠ 不良</button>
+    </div>
+
+    <div v-if="replaceOpen" class="m-mask" @click.self="replaceOpen = false">
+      <div class="m-sheet">
+        <div class="m-sheet-head"><b>序列号换标</b><button type="button" @click="replaceOpen = false">✕</button></div>
+        <div class="m-old-card">
+          <small>旧序列号（原标，只读）</small>
+          <b>{{ current?.sn }}</b>
+          <small>原标 · 历史履历 {{ (current?.history || []).length }} 条</small>
+        </div>
+        <label>新序列号</label>
+        <div class="m-new-row">
+          <input v-model="replaceNewSn" placeholder="16 位序列号" />
+          <button type="button" @click="scanTarget = 'replace'; scanner?.open()">⌗</button>
+        </div>
+        <label>替换原因</label>
+        <label v-for="reason in replaceReasons" :key="reason" class="m-radio" :class="{ active: replaceReason === reason }">
+          <input v-model="replaceReason" type="radio" name="replace-reason" :value="reason" /> {{ reason }}
+        </label>
+        <label>备注（选填）</label>
+        <textarea v-model="replaceRemark" maxlength="200" placeholder="补充说明，选填"></textarea>
+        <span class="m-counter">{{ replaceRemark.length }} / 200</span>
+        <div class="m-sheet-actions">
+          <button class="m-btn cancel" type="button" @click="replaceOpen = false">取消</button>
+          <button class="m-btn primary" type="button" :disabled="!replaceNewSn || !replaceReason || saving" @click="submitReplace">确认换标</button>
+        </div>
+      </div>
     </div>
 
     <div v-if="ncrOpen" class="m-mask" @click.self="ncrOpen = false">
       <div class="m-sheet">
         <div class="m-sheet-head"><b>不良上报</b><button type="button" @click="ncrOpen = false">✕</button></div>
-        <p class="m-sheet-sn">当前序列号 <b>{{ snStatus?.sn || '—' }}</b> <span>不良</span></p>
+        <p class="m-sheet-sn">当前序列号 <b>{{ current?.sn }}</b> <span>不良</span></p>
         <label>不良代码</label>
-        <p class="m-hint">来自本站 / 本产品不良代码库</p>
         <label v-for="code in failCodes" :key="code.code" class="m-code" :class="{ active: selectedCode === code.code }">
           <input v-model="selectedCode" type="radio" name="fail-code" :value="code.code" />
-          {{ code.code }} {{ code.name }}
+          {{ code.name }}
           <span v-if="selectedCode === code.code">✓</span>
         </label>
         <label>备注（选填）</label>
         <textarea v-model="remark" maxlength="200" placeholder="请填写不良现象说明"></textarea>
-        <span class="m-counter">{{ remark.length }} / 200</span>
         <div class="m-sheet-actions">
           <button class="m-btn cancel" type="button" @click="ncrOpen = false">取消</button>
-          <button class="m-btn submit" type="button" :disabled="!selectedCode || submitting" @click="submitNcr">提交不良</button>
+          <button class="m-btn primary" type="button" :disabled="!selectedCode || saving" @click="submitNcr">提交不良</button>
         </div>
       </div>
     </div>
@@ -98,99 +164,133 @@ import InAppScanner from '../components/InAppScanner.vue'
 const route = useRoute()
 const router = useRouter()
 const user = getUser()
-const stationCode = String(route.params.code || '')
-const wo = ref<any>(null)
-const flow = ref<any[]>([])
+const stationCode = String(route.params.code || 'OP10')
 const operator = ref('')
+const flow = ref<{ code: string; name: string }[]>([])
+const products = ref<{ code: string; name: string }[]>([])
+const repair = ref<{ code: string; name: string } | null>(null)
+const stats = ref({ received: 0, pending: 0, passed: 0, failed: 0 })
 const sn = ref('')
-const snStatus = ref<any>(null)
-const errorMsg = ref('')
-const successMsg = ref('')
-const submitting = ref(false)
-const failCodes = ref<{ code: string; name: string }[]>([])
+const branch = ref<'new' | 'existing' | 'replace' | ''>('')
+const current = ref<any>(null)
+const createProduct = ref('')
+const createBatch = ref('第一批')
+const createRemark = ref('')
+const replaceOpen = ref(false)
+const replaceNewSn = ref('')
+const replaceReason = ref('')
+const replaceRemark = ref('')
+const replaceReasons = ['标签损坏重打', '来料标错', '规格变更换标', '其他']
 const ncrOpen = ref(false)
+const failCodes = ref<{ code: string; name: string }[]>([])
 const selectedCode = ref('')
 const remark = ref('')
+const successMsg = ref('')
+const errorMsg = ref('')
+const saving = ref(false)
+const scanTarget = ref<'main' | 'replace'>('main')
 const scanner = ref<any>(null)
 
 const stationLabel = computed(() => {
-  const hit = flow.value.find(item => String(item.id || item.code) === stationCode)
-  return hit ? `${hit.name || hit.id} ${hit.code || ''}`.trim() : stationCode
+  const hit = flow.value.find(item => item.code === stationCode)
+  return hit ? `${hit.code} ${hit.name}` : stationCode
 })
-const stateLabel = computed(() => {
-  const map: Record<string, string> = { pending: '待过站', passed: '已通过', station_done: '已通过', failed: '不良', rework: '维修中' }
-  return map[snStatus.value?.state] || '待过站'
-})
-const doneCount = computed(() => Math.max(0, flow.value.findIndex(item => String(item.id || item.code) === stationCode)))
-const progress = computed(() => flow.value.length ? Math.round(doneCount.value / flow.value.length * 100) : 0)
-const steps = computed(() => flow.value.map(item => {
-  const code = String(item.id || item.code)
-  const state = code === stationCode ? 'active' : (flow.value.findIndex(f => String(f.id || f.code) === code) < doneCount.value ? 'done' : 'pending')
-  return { code: String(item.code || code), name: String(item.name || code), hint: state === 'done' ? '已通过' : (state === 'active' ? '当前' : '待过站'), state }
-}))
+const currentIndex = computed(() => Math.max(0, flow.value.findIndex(item => item.code === stationCode)))
 
-onMounted(async () => {
-  try {
-    const ctx: any = await api.unifiedStationContext('/station')
-    wo.value = ctx.wo || null
-    operator.value = ctx.operator || user?.username || ''
-    flow.value = (ctx.flow || []).map((item: any) => ({ ...item, id: String(item.id || item.code || '') }))
-    await loadFailCodes()
-  } catch (e: any) { errorMsg.value = e.message || '站点信息加载失败' }
-})
-async function loadFailCodes() {
-  try {
-    const rows: any[] = await api.defectCodes({
-      productCode: String(wo.value?.productCode || ''),
-      stationCode: stationCode,
-    })
-    failCodes.value = rows.filter(row => row.code && row.enabled !== false).map(row => ({ code: row.code, name: row.name || '' }))
-  } catch { failCodes.value = [] }
+function shortTime(value?: string) {
+  if (!value) return '—'
+  return value.slice(5, 16).replace('T', ' ')
 }
-function reset() { sn.value = ''; snStatus.value = null; errorMsg.value = ''; selectedCode.value = ''; remark.value = '' }
+function clearBranch() {
+  branch.value = ''; current.value = null; errorMsg.value = ''; successMsg.value = ''
+  createRemark.value = ''; replaceNewSn.value = ''; replaceReason.value = ''; replaceRemark.value = ''
+}
+function setError(e: any, fallback: string) {
+  errorMsg.value = e?.message || fallback; successMsg.value = ''
+}
+async function loadContext() {
+  try {
+    const ctx: any = await api.firstStationContext()
+    operator.value = ctx.operator || ''
+    flow.value = ctx.flow || []
+    products.value = ctx.products || []
+    repair.value = ctx.repair || null
+    stats.value = { ...stats.value, ...(ctx.stats || {}) }
+    if (!createProduct.value && products.value.length) createProduct.value = products.value[0].code
+    const rows: any[] = await api.defectCodes({ stationCode })
+    failCodes.value = rows.filter(row => row.code && row.enabled !== false).map(row => ({ code: row.code, name: row.name || row.code }))
+  } catch (e: any) { setError(e, '站点信息加载失败') }
+}
 async function validate() {
   const code = sn.value.trim().toUpperCase()
-  if (code.length < 16) { errorMsg.value = '序列号应为 16 位大写字母或数字'; successMsg.value = ''; snStatus.value = null; return }
-  submitting.value = true
+  sn.value = code
   errorMsg.value = ''; successMsg.value = ''
+  if (!code) return
+  saving.value = true
   try {
-    const match: any = await api.unifiedResolveSn(code, '/station')
-    snStatus.value = match
-    successMsg.value = '序列号校验通过，人员 / 站点 / 工单序列号池均匹配'
-  } catch (e: any) {
-    errorMsg.value = e.message || '该序列号不在本站序列号池 / 工单或站点顺序不匹配'
-    snStatus.value = null; sn.value = ''
-  } finally { submitting.value = false }
+    const result: any = await api.firstStationResolve(code)
+    branch.value = result.branch
+    createProduct.value = result.suggestedProduct || createProduct.value
+    current.value = result.unit || null
+    if (result.branch === 'new') successMsg.value = '未建档新件，请核对型号与批次'
+    if (result.branch === 'existing') successMsg.value = '序列号校验通过，档案匹配'
+    if (result.branch === 'replace') successMsg.value = '命中旧标，请换标后继续'
+  } catch (e: any) { clearBranch(); setError(e, '序列号校验失败') }
+  finally { saving.value = false }
+}
+async function createUnit() {
+  saving.value = true
+  try {
+    const unit: any = await api.firstStationCreate({ sn: sn.value.trim().toUpperCase(), productCode: createProduct.value, batch: createBatch.value, remark: createRemark.value })
+    current.value = unit; branch.value = 'existing'
+    successMsg.value = '建档成功，请进行首检判定'
+    errorMsg.value = ''
+  } catch (e: any) { setError(e, '建档失败') }
+  finally { saving.value = false }
+}
+async function submitReplace() {
+  saving.value = true
+  try {
+    const unit: any = await api.firstStationReplace({ oldSn: current.value?.sn, newSn: replaceNewSn.value.trim().toUpperCase(), reason: replaceReason.value, remark: replaceRemark.value })
+    current.value = unit; branch.value = 'existing'; replaceOpen.value = false
+    sn.value = unit.sn; successMsg.value = '换标成功，新标已接续原记录'; errorMsg.value = ''
+  } catch (e: any) { setError(e, '换标失败') }
+  finally { saving.value = false }
 }
 async function pass() {
-  if (!snStatus.value) return
-  submitting.value = true
+  if (!current.value) return
+  saving.value = true
   try {
-    await api.unifiedStation({ sn: snStatus.value.sn, station: stationCode, result: 'pass', operator: operator.value }, '/station')
-    successMsg.value = '通过，已流转下一站'; reset()
-  } catch (e: any) { errorMsg.value = e.message || '过站失败' }
-  finally { submitting.value = false }
+    await api.firstStationJudge({ sn: current.value.sn, result: 'pass' })
+    clearBranch(); sn.value = ''; successMsg.value = '通过，已流转下一站'
+  } catch (e: any) { setError(e, '过站失败') }
+  finally { saving.value = false }
 }
 async function submitNcr() {
-  if (!snStatus.value || !selectedCode.value) return
-  submitting.value = true
+  if (!current.value || !selectedCode.value) return
+  saving.value = true
   try {
-    await api.unifiedStation({ sn: snStatus.value.sn, station: stationCode, result: 'fail', fail_code: selectedCode.value, remark: remark.value, operator: operator.value }, '/station')
-    ncrOpen.value = false; successMsg.value = '不良已上报，转入维修站'; reset()
-  } catch (e: any) { errorMsg.value = e.message || '不良上报失败' }
-  finally { submitting.value = false }
+    await api.firstStationJudge({ sn: current.value.sn, result: 'fail', failCode: selectedCode.value, remark: remark.value })
+    ncrOpen.value = false; clearBranch(); sn.value = ''; successMsg.value = '不良已上报，转入维修站'
+  } catch (e: any) { setError(e, '不良上报失败') }
+  finally { saving.value = false }
 }
 async function onScan(payload: { text: string }) {
   const code = (payload.text || '').trim()
   if (!code) return
+  if (scanTarget.value === 'replace') {
+    replaceNewSn.value = code.toUpperCase()
+    return
+  }
   if (code.toUpperCase() === 'PASS' || code.toUpperCase().startsWith('PASS:')) {
-    if (snStatus.value) await pass()
+    if (branch.value === 'existing') await pass()
     else errorMsg.value = '请先扫描序列号，再扫通过码'
     return
   }
   sn.value = code
   await validate()
 }
+onMounted(loadContext)
 </script>
 
 <style scoped>
@@ -198,67 +298,78 @@ async function onScan(payload: { text: string }) {
 .m-head { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #fff; border-bottom: 1px solid #ECEEF0; position: sticky; top: 0; z-index: 5; }
 .m-head b { font-size: 16px; color: #242629; }
 .m-back { border: 0; background: transparent; font-size: 28px; color: #242629; cursor: pointer; line-height: 1; }
-.m-user { font-size: 18px; color: #6B7076; }
+.m-user { width: 30px; height: 30px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
 .m-meta { font-size: 12px; color: #6B7076; padding: 12px 18px; line-height: 1.6; }
 .m-body { padding: 0 18px; display: grid; gap: 14px; }
+.m-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; }
+.m-brand svg { width: 34px; height: 36px; }
+.m-brand div { display: flex; flex-direction: column; line-height: 1.05; }
+.m-brand b { font-size: 14px; font-weight: 800; color: #3A3D40; }
 .m-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(20,24,31,.05); }
 .m-card h2 { font-size: 16px; color: #242629; margin-bottom: 14px; }
-.m-current-title { display: flex; align-items: center; gap: 8px; }
-.m-current-title i { width: 8px; height: 8px; border-radius: 50%; background: #D81E2E; }
 .m-sn-row { display: flex; align-items: center; gap: 8px; border: 1px solid #DCDFE3; border-radius: 9px; padding: 5px 6px 5px 12px; }
 .m-barcode { color: #D81E2E; font-size: 18px; }
 .m-sn-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 15px; }
 .m-sn-btn { width: 40px; height: 38px; border: 0; border-radius: 7px; background: #D81E2E; color: #fff; font-size: 18px; cursor: pointer; }
 .m-scan-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.m-scan-btns button { height: 38px; border: 1px solid #DDE0E4; border-radius: 8px; background: #fff; color: #4A4E52; font-size: 13px; cursor: pointer; }
+.m-scan-btns button { height: 38px; border: 1px solid #E61736; border-radius: 8px; background: #fff; color: #D81E2E; font-size: 13px; cursor: pointer; }
 .m-ok { margin-top: 12px; padding: 10px; border-radius: 8px; background: #E8F4EE; color: #1A7A4C; font-size: 13px; }
+.m-ok.silent { margin-top: 0; }
 .m-fail { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #D81E2E; font-size: 14px; font-weight: 700; line-height: 1.6; }
 .m-fail small { font-weight: 400; font-size: 12px; }
-.m-sn-value { font-size: 25px; font-weight: 700; color: #242629; margin: 10px 0 16px; word-break: break-all; }
+.m-notice { background: #FFF3E2; color: #C77700; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; }
+.m-create label:not(.m-radio) { display: block; font-size: 13px; color: #33373A; font-weight: 600; margin: 12px 0 6px; }
+.m-create input, .m-create select, .m-create textarea { width: 100%; border: 1px solid #DCDFE3; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
+.m-create textarea { min-height: 72px; }
+.m-readonly { background: #F4F5F7; color: #6B7076; }
+.m-hint { display: block; font-size: 11px; color: #9A9EA3; margin-top: 4px; }
+.m-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.m-btn { height: 48px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; border: 0; }
+.m-btn.primary { background: #D81E2E; color: #fff; }
+.m-btn.cancel { background: #fff; border: 1px solid #DDE0E4; color: #4A4E52; }
+.m-btn.full { width: 100%; }
+.m-btn:disabled { opacity: .45; cursor: not-allowed; }
+.m-current-title { display: flex; align-items: center; gap: 8px; }
+.m-current-title i { width: 8px; height: 8px; border-radius: 50%; background: #D81E2E; }
+.m-sn-value { font-size: 24px; font-weight: 700; color: #242629; margin: 8px 0 16px; word-break: break-all; }
 .m-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #ECEEF0; }
 .m-kv label { display: block; font-size: 12px; color: #9A9EA3; margin-bottom: 4px; }
-.m-kv b { font-size: 14px; color: #242629; }
+.m-kv b { font-size: 13px; color: #242629; }
 .m-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #FFF3E2; color: #C77700; font-size: 12px; }
-.m-progress-head { text-align: right; font-size: 12px; color: #8B8F94; margin: 14px 0 6px; }
-.m-progress { height: 7px; border-radius: 999px; background: #ECEEF1; overflow: hidden; }
-.m-progress i { display: block; height: 100%; background: #D81E2E; border-radius: 999px; }
+.m-history { margin-top: 12px; }
+.m-history summary { cursor: pointer; font-size: 13px; color: #6B7076; }
+.m-history p { font-size: 12px; color: #8B8F94; padding: 6px 0; border-bottom: 1px solid #F3F4F6; }
 .m-empty-sn { text-align: center; padding: 26px 0 18px; }
 .m-empty-sn > span { display: inline-grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: #E8EAED; color: #B7BBC0; font-weight: 700; }
 .m-empty-sn p { margin-top: 12px; font-size: 14px; color: #6B7076; }
 .m-empty-sn small { font-size: 12px; color: #9A9EA3; }
-.m-flow { display: grid; gap: 2px; }
-.m-step { display: grid; grid-template-columns: 28px 1fr auto; grid-template-rows: auto auto; column-gap: 8px; align-items: center; padding: 8px 0; position: relative; }
-.m-step-icon { grid-row: 1 / 3; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #E8EAED; color: #8B8F94; font-size: 13px; }
-.m-step.done .m-step-icon { background: #E8F4EE; color: #1A7A4C; }
-.m-step.active .m-step-icon { background: #FFF3E2; color: #C77700; }
-.m-step b { font-size: 14px; color: #242629; }
-.m-step small { font-size: 13px; color: #4A4E52; }
-.m-step .m-step-hint { grid-column: 3; grid-row: 1 / 3; font-size: 11px; color: #9A9EA3; }
-.m-step.done .m-step-hint { color: #1A7A4C; }
-.m-step.active .m-step-hint { color: #C77700; }
-.m-line { position: absolute; left: 13px; top: 38px; bottom: -8px; border-left: 1px dashed #DDE0E4; }
+.m-flow-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.m-flow-line span { padding: 6px 8px; border-radius: 7px; background: #F4F5F7; color: #8B8F94; font-size: 11px; }
+.m-flow-line span.current { background: #FDECEA; color: #D81E2E; font-weight: 700; }
+.m-flow-line span.done { background: #E8F4EE; color: #1A7A4C; }
+.m-repair { margin-top: 12px; font-size: 12px; color: #9A9EA3; text-align: right; }
 .m-actions { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(430px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 18px 20px; background: #fff; border-top: 1px solid #ECEEF0; }
-.m-btn { height: 48px; border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; border: 0; }
 .m-btn.pass { background: #D81E2E; color: #fff; }
-.m-btn.fail { background: #fff; color: #D81E2E; border: 1px solid #D81E2E; }
-.m-btn:disabled { opacity: .45; cursor: not-allowed; }
+.m-btn.fail { background: #fff; border: 1px solid #D81E2E; color: #D81E2E; }
 .m-mask { position: fixed; inset: 0; background: rgba(20,24,31,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
-.m-sheet { width: min(430px, 100%); background: #fff; border-radius: 18px 18px 0 0; padding: 20px 18px 22px; max-height: 88vh; overflow: auto; }
+.m-sheet { width: min(430px, 100%); background: #fff; border-radius: 18px 18px 0 0; padding: 20px 18px 24px; max-height: 88vh; overflow: auto; }
 .m-sheet-head { display: flex; align-items: center; justify-content: space-between; }
 .m-sheet-head b { font-size: 18px; color: #242629; }
-.m-sheet-head button { border: 0; background: transparent; color: #8B8F94; font-size: 18px; cursor: pointer; }
-.m-sheet-sn { font-size: 13px; color: #6B7076; margin: 12px 0 18px; }
+.m-sheet-head button { border: 0; background: transparent; color: #8B8F94; font-size: 17px; cursor: pointer; }
+.m-sheet > label:not(.m-code):not(.m-radio) { display: block; font-size: 13px; color: #33373A; font-weight: 600; margin: 14px 0 8px; }
+.m-old-card { border: 1px solid #E8EAED; border-radius: 10px; padding: 12px; display: grid; gap: 4px; margin-top: 12px; }
+.m-old-card b { font-size: 18px; color: #242629; }
+.m-new-row { display: flex; gap: 8px; }
+.m-new-row input { flex: 1; border: 1px solid #DCDFE3; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
+.m-new-row button { width: 44px; border: 0; border-radius: 8px; background: #D81E2E; color: #fff; font-size: 18px; cursor: pointer; }
+.m-radio, .m-code { display: flex; align-items: center; gap: 10px; border: 1px solid #E3E5E8; border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; color: #4A4E52; cursor: pointer; }
+.m-radio.active, .m-code.active { border-color: #D81E2E; background: #FFF7F6; color: #D81E2E; }
+.m-radio input, .m-code input { accent-color: #D81E2E; }
+.m-code span { margin-left: auto; color: #D81E2E; font-weight: 700; }
+.m-sheet textarea { width: 100%; min-height: 82px; border: 1px solid #DCDFE3; border-radius: 9px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
+.m-counter { display: block; text-align: right; font-size: 11px; color: #9A9EA3; }
+.m-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.m-sheet-sn { font-size: 13px; color: #6B7076; margin-top: 12px; }
 .m-sheet-sn b { color: #242629; }
 .m-sheet-sn span { margin-left: 8px; padding: 2px 7px; border-radius: 8px; background: #FDECEA; color: #D81E2E; font-size: 11px; }
-.m-sheet > label:not(.m-code) { display: block; font-size: 14px; color: #33373A; font-weight: 600; margin: 14px 0 8px; }
-.m-hint { font-size: 12px; color: #9A9EA3; margin-top: -4px; }
-.m-code { display: flex; align-items: center; gap: 10px; border: 1px solid #E3E5E8; border-radius: 9px; padding: 11px 12px; margin-bottom: 8px; font-size: 14px; color: #4A4E52; cursor: pointer; }
-.m-code.active { border-color: #D81E2E; background: #FDECEA; color: #D81E2E; }
-.m-code input { accent-color: #D81E2E; }
-.m-code span { margin-left: auto; color: #D81E2E; font-weight: 700; }
-.m-sheet textarea { width: 100%; min-height: 92px; border: 1px solid #DCDFE3; border-radius: 9px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
-.m-counter { display: block; text-align: right; font-size: 11px; color: #9A9EA3; margin-top: 4px; }
-.m-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 18px; }
-.m-btn.cancel { background: #fff; border: 1px solid #DDE0E4; color: #4A4E52; }
-.m-btn.submit { background: #D81E2E; color: #fff; }
 </style>

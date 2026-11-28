@@ -62,9 +62,9 @@ const stations = computed(() => flow.value.map(item => ({
 
 onMounted(async () => {
   try {
-    const ctx: any = await api.unifiedStationContext('/station')
+    const ctx: any = await api.firstStationContext()
     wo.value = ctx.wo || null
-    flow.value = ctx.flow || []
+    flow.value = (ctx.flow || []).map((item: any) => ({ ...item, id: item.code || item.id }))
   } catch (e: any) { error.value = e.message || '站点列表加载失败' }
 })
 function choose(item: { id: string; code: string }) {

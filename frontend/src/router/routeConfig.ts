@@ -24,6 +24,8 @@ import Ncr from '../views/Ncr.vue'
 import MobileLogin from '../views/MobileLogin.vue'
 import MobileStationSelect from '../views/MobileStationSelect.vue'
 import MobileStation from '../views/MobileStation.vue'
+import SnBatch from '../views/SnBatch.vue'
+import ProductOnboarding from '../views/ProductOnboarding.vue'
 
 export interface StationRouteConfig {
   flowStations: string[]
@@ -101,6 +103,8 @@ export const APP_ROUTES: AppRouteConfig[] = [
   { path: '/create-role', name: 'createRole', component: RoleCreateView, permission: 'system:role:manage', menu: false },
   { path: '/product-info', name: 'productInfo', component: ProductInfo, label: '产品资料', icon: 'material', permission: 'wo:view', menu: true, group: 'config', parent: '/material', order: 11, view: 'shared', backup: true },
   { path: '/sn-library', name: 'snLibrary', component: SnLibrary, label: 'SN 库', icon: 'sn', permission: 'wo:view', menu: true, group: 'config', parent: '/material', order: 12, view: 'shared', backup: true },
+  { path: '/sn-batch', name: 'snBatch', component: SnBatch, label: '序列号批量建档', icon: 'sn', permission: 'sn:import', menu: true, group: 'config', parent: '/material', order: 13, view: 'shared', backup: true },
+  { path: '/product-onboarding', name: 'productOnboarding', component: ProductOnboarding, label: '新产品接入', icon: 'material', permission: 'wo:view', menu: true, group: 'config', parent: '/material', order: 14, view: 'shared', backup: true },
   { path: '/login', name: 'login', component: Login, public: true },
   { path: '/m/login', name: 'mobileLogin', component: MobileLogin, public: true, menu: false, focus: true },
   { path: '/m/stations', name: 'mobileStations', component: MobileStationSelect, permission: 'station:op', menu: false, focus: true, view: 'shared' },
