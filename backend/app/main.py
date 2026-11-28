@@ -113,6 +113,51 @@ def ensure_default_permissions(db: Session):
 
     _grant_perms(db, "admin", ROLE_PERMS["admin"])
 
+    # 修复既有操作员角色：历史数据把管理类权限下放给了一线账号，且缺少 station:op，
+    # 手机端会在 /api/first-station/context 被 403 拦截。仅在该角色仍缺 station:op 时纠偏。
+    operator_role = db.query(models.Role).filter_by(code="role_001").first()
+    if operator_role:
+        operator_perms = {
+            r.perm_code for r in db.query(models.RolePermission)
+            .filter_by(role_code="role_001").all()
+        }
+        if "station:op" not in operator_perms:
+            stale_manage = {
+                "person:manage", "machine:manage", "material:manage",
+                "method:manage", "environment:manage",
+            }
+            db.query(models.RolePermission).filter(
+                models.RolePermission.role_code == "role_001",
+                models.RolePermission.perm_code.in_(stale_manage),
+            ).delete(synchronize_session=False)
+            _grant_perms(db, "role_001", DEFAULT_ROLE_PERMS)
+
+    # 工单站点序列统一使用站点编码，避免中文名与编码混用导致过滤不稳定。
+    from . import process_design_store
+    name_to_code = {}
+    for station in process_design_store.load_config().get("stations", []):
+        code = str(station.get("code") or "").strip()
+        name = str(station.get("name") or "").strip()
+        if code and name:
+            name_to_code[name] = code
+
+    def _station_code(value: Any) -> str:
+        text = str(value or "").strip()
+        return name_to_code.get(text, text)
+
+    for wo in db.query(models.WorkOrder).all():
+        old_stations = list(wo.stations or [])
+        new_stations = [_station_code(item) for item in old_stations]
+        flows = []
+        for flow in (wo.flows or []):
+            item = dict(flow)
+            item["stations"] = [_station_code(s) for s in (item.get("stations") or [])]
+            flows.append(item)
+        if new_stations != old_stations or flows != (wo.flows or []):
+            wo.stations = new_stations
+            wo.flows = flows
+            db.add(wo)
+
     module_perm_codes = [code for code, _, module in PERMISSIONS if module == "模块"]
     for role in db.query(models.Role).all():
         current = {r.perm_code for r in db.query(models.RolePermission).filter_by(role_code=role.code).all()}

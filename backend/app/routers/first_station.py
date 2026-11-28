@@ -147,8 +147,16 @@ def context(
         row for row in process_design_store.load_config().get("stations", [])
         if row.get("type") == "repair" and row.get("enabled", True)
     ]
+    wo = db.query(models.WorkOrder).filter(
+        models.WorkOrder.status.in_(["released", "running"])
+    ).order_by(models.WorkOrder.id.desc()).first()
     return {
         "operator": account.username,
+        "wo": {
+            "wo_no": wo.wo_no if wo else "",
+            "product": wo.product if wo else "",
+            "batch": wo.batch if wo else "",
+        },
         "flow": _main_flow(),
         "products": products,
         "repair": {"code": str(repair_rows[0].get("code") or "R100"), "name": str(repair_rows[0].get("name") or "维修站")} if repair_rows else {"code": "R100", "name": "维修站"},

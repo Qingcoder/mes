@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T12:30:42Z",
+  "updatedAt": "2026-11-28T17:33:33Z",
   "edges": [
     {
       "sourceKind": "equipment",
@@ -91,6 +91,30 @@
       "sourceCode": "OP30",
       "targetKind": "product",
       "targetCode": "P0002"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "equipment",
+      "targetCode": "EQ0001"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "person",
+      "targetCode": "夹爪"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "product",
+      "targetCode": "P0001"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "station",
+      "targetCode": "OP10"
     }
   ]
 }

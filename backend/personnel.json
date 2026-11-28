@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T16:01:15.412769Z",
+  "updatedAt": "2026-11-28T17:33:33.727983Z",
   "persons": [
     {
       "username": "主管",
@@ -160,9 +160,24 @@
           "manage": false
         }
       },
-      "relatedStations": [],
-      "relatedProducts": [],
-      "relatedEquipment": [],
+      "relatedStations": [
+        {
+          "code": "OP10",
+          "name": "V2.5夹爪测试"
+        }
+      ],
+      "relatedProducts": [
+        {
+          "code": "P0001",
+          "name": "V2.5无本体数采夹爪"
+        }
+      ],
+      "relatedEquipment": [
+        {
+          "code": "EQ0001",
+          "name": "V2.5夹爪工装"
+        }
+      ],
       "notes": "",
       "createdBy": "admin",
       "createdAt": "2026-11-28T12:30:42.902071Z",

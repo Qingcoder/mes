@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T20:30:42.921",
+  "updatedAt": "2026-11-29T01:33:33.726",
   "devices": [
     {
       "id": "eq_811a75ad8446",
@@ -17,7 +17,7 @@
       "productCode": "P0001",
       "productName": "V2.5无本体数采夹爪",
       "status": "idle",
-      "operator": "夹爪测试员",
+      "operator": "夹爪",
       "phone": "",
       "purchaseDate": "",
       "warrantyDate": "",
@@ -40,6 +40,10 @@
         }
       ],
       "relatedPersons": [
+        {
+          "code": "夹爪",
+          "name": "jh"
+        },
         {
           "code": "夹爪测试员",
           "name": "夹爪测试员"

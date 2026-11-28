@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T20:30:42.924",
+  "updatedAt": "2026-11-29T01:33:33.730",
   "products": [
     {
       "code": "GRIPPER",
@@ -1293,6 +1293,10 @@
         }
       ],
       "relatedPersons": [
+        {
+          "code": "夹爪",
+          "name": "jh"
+        },
         {
           "code": "夹爪测试员",
           "name": "夹爪测试员"
