@@ -3,7 +3,7 @@
     <div class="approve-card">
       <div class="ap-icon">✓</div>
       <h2>扫码登录确认</h2>
-      <p v-if="!done" class="ap-sub">请确认是否登录到戴盟 MES 生产管理平台</p>
+      <p v-if="!done" class="ap-sub">请确认是否登录到戴盟 生产管理平台</p>
       <p v-else class="ap-sub ok">已确认，可返回电脑端</p>
 
       <div v-if="!done" class="ap-info">
@@ -13,7 +13,7 @@
       </div>
 
       <div v-if="error" class="msg err">{{ error }}</div>
-      <div v-if="needLogin" class="msg err">请先在手机上登录 MES 后再确认</div>
+      <div v-if="needLogin" class="msg err">请先在手机上登录系统后再确认</div>
 
       <button v-if="needLogin" class="btn primary ap-btn" @click="goLogin">去登录</button>
       <button v-else-if="!done" class="btn primary ap-btn" @click="approve" :disabled="busy">
@@ -45,7 +45,7 @@ function goLogin() {
 
 async function approve() {
   if (!sid) { error.value = '二维码参数缺失'; return }
-  if (!getToken()) { error.value = '请先在手机上登录 MES 后再确认'; return }
+  if (!getToken()) { error.value = '请先在手机上登录系统后再确认'; return }
   busy.value = true; error.value = ''
   try {
     await api.qrConfirm(sid)

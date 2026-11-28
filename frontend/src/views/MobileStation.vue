@@ -9,10 +9,10 @@
 
     <div class="m-body">
       <section class="m-card">
-        <h2>扫描或输入 SN 后回车</h2>
+        <h2>扫描或输入序列号后回车</h2>
         <div class="m-sn-row">
           <span class="m-barcode">▥</span>
-          <input v-model="sn" placeholder="请输入或扫码 SN" @keyup.enter="validate" />
+          <input v-model="sn" placeholder="请输入或扫码序列号" @keyup.enter="validate" />
           <button type="button" class="m-sn-btn" @click="scanner?.open()">⌗</button>
         </div>
         <div class="m-scan-btns">
@@ -20,11 +20,11 @@
           <button type="button" @click="scanner?.open()">▧ 照片识别</button>
         </div>
         <p v-if="successMsg" class="m-ok">✓ {{ successMsg }}</p>
-        <p v-if="errorMsg" class="m-fail">! SN 校验未通过<br /><small>{{ errorMsg }}</small></p>
+        <p v-if="errorMsg" class="m-fail">! 序列号校验未通过<br /><small>{{ errorMsg }}</small></p>
       </section>
 
       <section class="m-card">
-        <h2 class="m-current-title"><i></i>当前 SN</h2>
+        <h2 class="m-current-title"><i></i>当前序列号</h2>
         <template v-if="snStatus">
           <p class="m-sn-value">{{ snStatus.sn }}</p>
           <div class="m-kv">
@@ -39,9 +39,9 @@
           <div class="m-progress"><i :style="{ width: progress + '%' }"></i></div>
         </template>
         <div v-else class="m-empty-sn">
-          <span>SN</span>
-          <p>尚未扫描 SN</p>
-          <small>{{ errorMsg ? '校验失败后已清空，请重新扫码或输入' : '扫码或输入 SN 后，将在此展示产品详情' }}</small>
+          <span>序列号</span>
+          <p>尚未扫描序列号</p>
+          <small>{{ errorMsg ? '校验失败后已清空，请重新扫码或输入' : '扫码或输入序列号后，将在此展示产品详情' }}</small>
         </div>
       </section>
 
@@ -67,7 +67,7 @@
     <div v-if="ncrOpen" class="m-mask" @click.self="ncrOpen = false">
       <div class="m-sheet">
         <div class="m-sheet-head"><b>不良上报</b><button type="button" @click="ncrOpen = false">✕</button></div>
-        <p class="m-sheet-sn">当前 SN <b>{{ snStatus?.sn || '—' }}</b> <span>不良</span></p>
+        <p class="m-sheet-sn">当前序列号 <b>{{ snStatus?.sn || '—' }}</b> <span>不良</span></p>
         <label>不良代码</label>
         <p class="m-hint">来自本站 / 本产品不良代码库</p>
         <label v-for="code in failCodes" :key="code.code" class="m-code" :class="{ active: selectedCode === code.code }">
@@ -150,15 +150,15 @@ async function loadFailCodes() {
 function reset() { sn.value = ''; snStatus.value = null; errorMsg.value = ''; selectedCode.value = ''; remark.value = '' }
 async function validate() {
   const code = sn.value.trim().toUpperCase()
-  if (code.length < 16) { errorMsg.value = 'SN 应为 16 位大写字母或数字'; successMsg.value = ''; snStatus.value = null; return }
+  if (code.length < 16) { errorMsg.value = '序列号应为 16 位大写字母或数字'; successMsg.value = ''; snStatus.value = null; return }
   submitting.value = true
   errorMsg.value = ''; successMsg.value = ''
   try {
     const match: any = await api.unifiedResolveSn(code, '/station')
     snStatus.value = match
-    successMsg.value = 'SN 校验通过，人员 / 站点 / 工单 SN 池均匹配'
+    successMsg.value = '序列号校验通过，人员 / 站点 / 工单序列号池均匹配'
   } catch (e: any) {
-    errorMsg.value = e.message || '该 SN 不在本站 SN 池 / 工单或站点顺序不匹配'
+    errorMsg.value = e.message || '该序列号不在本站序列号池 / 工单或站点顺序不匹配'
     snStatus.value = null; sn.value = ''
   } finally { submitting.value = false }
 }
@@ -185,7 +185,7 @@ async function onScan(payload: { text: string }) {
   if (!code) return
   if (code.toUpperCase() === 'PASS' || code.toUpperCase().startsWith('PASS:')) {
     if (snStatus.value) await pass()
-    else errorMsg.value = '请先扫描 SN 再扫 PASS 码'
+    else errorMsg.value = '请先扫描序列号，再扫通过码'
     return
   }
   sn.value = code

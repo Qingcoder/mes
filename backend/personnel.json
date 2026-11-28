@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T12:30:42.923156Z",
+  "updatedAt": "2026-11-28T16:01:15.412769Z",
   "persons": [
     {
       "username": "主管",
@@ -173,6 +173,10 @@
   "permissionOverrides": {
     "夹爪测试员": [
       "method:manage"
+    ],
+    "夹爪": [
+      "method:manage",
+      "station:op"
     ]
   }
 }

@@ -33,7 +33,6 @@
                   <span class="role-avatar" :title="r.name">{{ r.avatar || r.name.slice(0, 1) }}</span>
                   <div class="role-ident">
                     <span class="role-chip" :class="roleTone(r, index)">{{ r.name }}</span>
-                    <span class="mono mini">{{ r.code }}</span>
                     <span class="mini role-desc" :title="r.description || ''">{{ r.description || '—' }}</span>
                   </div>
                 </div>
@@ -55,7 +54,6 @@
               <td>
                 <div class="perm-count">
                   <b>{{ r.permissions.length }}</b>
-                  <span class="mono">{{ r.perm_mode_code }}</span>
                 </div>
               </td>
               <td class="role-actions">
@@ -153,7 +151,6 @@
           <div>头像：<b>{{ current?.avatar || current?.name?.slice(0, 1) }}</b></div>
           <div>类型：<b>{{ current?.builtin ? '内置' : '自定义' }}</b></div>
           <div>角色名称：<b>{{ current?.name }}</b></div>
-          <div>角色编码：<b class="mono">{{ current?.code }}</b></div>
           <div>账户类别：<b>{{ accountTypeLabel(current) }}</b></div>
           <div>描述：<b>{{ current?.description || '—' }}</b></div>
           <div>已分配人员账号：<b>{{ (current?.accounts || []).join('、') || '—' }}</b></div>
@@ -162,13 +159,10 @@
         <div v-if="combinationRows(current).length" class="combo-table">
           <div v-for="m in combinationRows(current)" :key="m.key" class="combo-row">
             <b>{{ m.name }}</b>
-            <span class="mono">{{ m.permission }}</span>
-            <small class="mono">key={{ m.key }} · order={{ m.order }} · route={{ m.route || '—' }} · component={{ m.component || '—' }} · functionId={{ m.functionId || '—' }}</small>
             <em>{{ m.description }}</em>
             <div v-if="(m.children || []).length" class="combo-children">
               <div v-for="child in m.children" :key="child.id" class="combo-child" :class="{ selected: child.selected }">
                 <span>{{ child.selected ? '✓' : '—' }} {{ child.name }}</span>
-                <small class="mono">{{ child.permission }} · {{ child.id }}</small>
               </div>
             </div>
           </div>
@@ -179,14 +173,14 @@
           <div v-for="group in groupedCurrentPerms" :key="group.module" class="perm-readonly-row">
             <b>{{ group.module }}</b>
             <div class="perm-readonly">
-              <span v-for="item in group.items" :key="item.code" class="perm-chip" :title="item.code">
-                <strong>{{ item.name }}</strong><small class="mono">{{ item.code }}</small>
+              <span v-for="item in group.items" :key="item.code" class="perm-chip">
+                <strong>{{ item.name }}</strong>
               </span>
             </div>
           </div>
         </div>
         <div v-else class="perm-readonly">
-          <span v-for="p in current?.permissions || []" :key="p" class="perm-chip mono">{{ p }}</span>
+          <span v-for="p in current?.permissions || []" :key="p" class="perm-chip">{{ permName(p) }}</span>
           <span v-if="!(current?.permissions || []).length" class="mini">暂无权限</span>
         </div>
         <div class="modal-foot"><button class="btn" @click="modal = ''">关闭</button><button class="btn primary" @click="openEdit(current)">编辑角色</button></div>
@@ -217,7 +211,7 @@
         <div v-for="(items, module) in groupedPerms" :key="module" class="perm-group">
           <b>{{ module }}</b>
           <label v-for="p in items" :key="p.code" class="perm-item">
-            <input type="checkbox" :value="p.code" v-model="selectedPerms" /> {{ p.name }} <span class="mini mono">{{ p.code }}</span>
+            <input type="checkbox" :value="p.code" v-model="selectedPerms" /> {{ p.name }}
           </label>
         </div>
         <div class="modal-foot"><button class="btn" @click="modal = ''">取消</button><button class="btn primary" @click="savePerms">保存权限</button></div>
@@ -390,6 +384,9 @@ function overviewPermissions(r: any) {
     return hit?.name || code
   })
   return Array.from(new Set(names)).join('、') || combinationNames(r) || r.description || '—'
+}
+function permName(code: string) {
+  return perms.value.find((p: any) => p.code === code)?.name || code
 }
 function roleTone(r: any, index: number) {
   if (r.code === 'admin') return 'tone-admin'

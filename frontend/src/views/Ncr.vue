@@ -19,7 +19,7 @@
             <option value="closed">已闭环</option>
           </select>
           <div class="ncr-search">
-            <input v-model="keyword" placeholder="搜单号 / SN / 工单编号" @keyup.enter="load" />
+            <input v-model="keyword" placeholder="搜单号 / 序列号 / 工单编号" @keyup.enter="load" />
             <button type="button" aria-label="搜索" @click="load">⌕</button>
           </div>
           <button class="btn" type="button" @click="exportCsv">导出</button>
@@ -28,7 +28,7 @@
         <div class="table-scroll">
           <table class="ncr-table">
             <thead>
-              <tr><th>处置单号</th><th>SN</th><th>工单</th><th>站点</th><th>不良码</th><th>状态</th><th>登记人</th><th>时间</th><th>操作</th></tr>
+              <tr><th>处置单号</th><th>序列号</th><th>工单</th><th>站点</th><th>不良码</th><th>状态</th><th>登记人</th><th>时间</th><th>操作</th></tr>
             </thead>
             <tbody>
               <tr v-for="row in rows" :key="row.id" :class="{ active: current?.id === row.id }" @click="select(row)">
@@ -56,7 +56,7 @@
 
         <template v-if="current">
           <div class="detail-grid">
-            <div><label>SN</label><b class="mono">{{ current.sn }}</b></div>
+            <div><label>序列号</label><b class="mono">{{ current.sn }}</b></div>
             <div><label>工单</label><b>{{ current.wo_no || '—' }}</b></div>
             <div><label>站点</label><b>{{ current.station || '—' }}</b></div>
             <div><label>不良码</label><b>{{ current.fail_code || '—' }}</b></div>
@@ -110,8 +110,8 @@
     <div v-if="createOpen" class="modal-mask" @click.self="createOpen = false">
       <div class="modal" role="dialog" aria-modal="true">
         <h3>新建不良处置单</h3>
-        <p class="sub">根据已判定不良的 SN 创建处置单，系统自动带出工单、站点与不良码。</p>
-        <div class="field"><label>SN</label><input v-model="createSn" class="mono" placeholder="16 位 SN" /></div>
+        <p class="sub">根据已判定不良的序列号创建处置单，系统自动带出工单、站点与不良码。</p>
+        <div class="field"><label>序列号</label><input v-model="createSn" class="mono" placeholder="16 位序列号" /></div>
         <div class="field"><label>不良备注</label><textarea v-model="createNote" maxlength="200" placeholder="选填"></textarea></div>
         <div class="modal-foot">
           <button class="btn" type="button" @click="createOpen = false">取消</button>
@@ -247,7 +247,7 @@ async function createNcr() {
   finally { saving.value = false }
 }
 function exportCsv() {
-  const head = ['处置单号', 'SN', '工单', '站点', '不良码', '状态', '登记人', '时间']
+  const head = ['处置单号', '序列号', '工单', '站点', '不良码', '状态', '登记人', '时间']
   const lines = rows.value.map(r => [r.ncr_no, r.sn, r.wo_no || '', r.station || '', r.fail_code || '', statusLabel(r.status), r.operator || '', formatTime(r.created_at)])
   const csv = '\uFEFF' + [head, ...lines].map(cols => cols.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))

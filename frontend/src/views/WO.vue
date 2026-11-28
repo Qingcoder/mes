@@ -57,20 +57,20 @@
       </div>
 
       <div class="card">
-        <h2>导入 SN 清单</h2>
-        <p class="sub">支持单条录入、批量粘贴或上传表格；重复 SN 自动跳过（幂等）</p>
+        <h2>导入序列号清单</h2>
+        <p class="sub">支持单条录入、批量粘贴或上传表格；重复序列号自动跳过</p>
         <div class="field"><label>选择工单</label><select v-model="importWO"><option value="">请选择</option><option v-for="w in wos" :key="w.id" :value="w.id">{{ w.wo_no }} · {{ w.product }}</option></select></div>
         <div class="import-tabs">
           <button :class="{ active: importMode === 'single' }" @click="importMode = 'single'">单条导入</button>
           <button :class="{ active: importMode === 'batch' }" @click="importMode = 'batch'">批量导入</button>
         </div>
         <div v-if="importMode === 'single'">
-          <div class="field"><label>SN</label><input v-model="singleSn" class="mono" placeholder="16 位 SN" @keyup.enter="importSingle" /></div>
+          <div class="field"><label>序列号</label><input v-model="singleSn" class="mono" placeholder="16 位序列号" @keyup.enter="importSingle" /></div>
           <button class="btn primary" :disabled="!importWO || !singleSn.trim()" @click="importSingle">导入单条</button>
         </div>
         <div v-else>
           <div class="field">
-            <label>SN 清单（每行一个，或逗号分隔）</label>
+            <label>序列号清单（每行一个，或逗号分隔）</label>
             <textarea v-model="snText" rows="7" class="mono" placeholder="DAP93226AS00019D&#10;DAP93226AS000294"></textarea>
             <p class="sn-counter">{{ snCount }} / 1000</p>
           </div>
@@ -92,7 +92,7 @@
       <div class="field" style="max-width:320px"><input v-model="productFilter" placeholder="按工单号 / 产品筛选" /></div>
       <div class="table-scroll">
       <table class="wo-table">
-        <thead><tr><th>工单号</th><th>产品</th><th>批次</th><th>SN 数</th><th>站点序列</th><th>配比</th><th>状态</th><th>操作</th></tr></thead>
+        <thead><tr><th>工单号</th><th>产品</th><th>批次</th><th>序列号数</th><th>站点序列</th><th>配比</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="w in filteredWos" :key="w.id">
             <td class="mono">{{ w.wo_no }}</td><td>{{ w.product }}</td><td>{{ w.batch }}</td>
@@ -112,9 +112,9 @@
     </div>
 
     <div v-if="detail" class="card">
-      <h2>{{ detail.wo.wo_no }} · SN 清单</h2>
+      <h2>{{ detail.wo.wo_no }} · 序列号清单</h2>
       <div class="table-scroll">
-      <table><thead><tr><th>SN</th><th>当前站</th><th>状态</th><th>不良码</th><th>箱号</th><th>操作</th></tr></thead>
+      <table><thead><tr><th>序列号</th><th>当前站</th><th>状态</th><th>不良码</th><th>箱号</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="u in detail.sns" :key="u.id">
             <td class="mono">{{ u.sn }}</td><td>{{ u.current_station || '—' }}</td>
@@ -300,7 +300,7 @@ function checkSns(values: string[]): string[] | null {
   if (invalid.length) {
     const preview = invalid.slice(0, 5).join('、')
     const more = invalid.length > 5 ? ` 等 ${invalid.length} 条` : ''
-    setImportError(`SN 格式错误：${preview}${more}；要求 16 位大写字母或数字`)
+    setImportError(`序列号格式错误：${preview}${more}；要求 16 位大写字母或数字`)
     return null
   }
   return valid

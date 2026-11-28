@@ -139,7 +139,7 @@ export const SEARCH_TYPES: SearchTypeConfig[] = [
   { value: 'user', label: '人员', route: '/roles' },
   { value: 'station', label: '站点', route: '/station' },
   { value: 'wo', label: '工单', route: '/wo' },
-  { value: 'sn', label: 'SN', route: '/query' },
+  { value: 'sn', label: '序列号', route: '/query' },
   { value: 'box', label: '箱号', route: '/pack' },
 ]
 

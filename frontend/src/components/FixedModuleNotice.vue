@@ -4,7 +4,7 @@
       <span class="module-icon"><AppIcon :name="module.icon" :size="18" :label="module.label" /></span>
       <div>
         <b>{{ module.label }}</b>
-        <small>MES 业务模块 · 后续按需求迭代</small>
+        <small>生产管理模块 · 后续按需求迭代</small>
       </div>
       <span class="status">已预留</span>
     </div>
@@ -22,7 +22,7 @@ const module = computed(() => {
   const fixed = fixedModuleByKey(props.moduleKey)
   return fixed
     ? fixed
-    : { key: props.moduleKey, label: props.moduleKey, route: '', icon: 'default', permission: '', order: 0, description: 'MES 业务模块，后续按需求迭代。' }
+    : { key: props.moduleKey, label: props.moduleKey, route: '', icon: 'default', permission: '', order: 0, description: '生产管理模块，后续按需求迭代。' }
 })
 </script>
 

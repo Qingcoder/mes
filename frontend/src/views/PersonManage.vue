@@ -202,7 +202,7 @@
                     :disabled="inheritedLock(item.code) || childLocked(item) || !canAssignPerm(item.code)"
                     @change="togglePermission(item, $event)"
                   />
-                  {{ item.name }} <small class="mono">{{ item.code }}</small>
+                  {{ item.name }}
                 </label>
                 <span class="perm-tag" :class="permStatus(item.code, accessRolePerms, accessPermissions)">
                   {{ permStatus(item.code, accessRolePerms, accessPermissions) }}
@@ -228,7 +228,7 @@
         <div class="detail-perm-grid">
           <label v-for="item in detailPermOptions" :key="item.code" class="detail-perm-item">
             <input v-model="detailSelected" type="checkbox" :value="item.code" />
-            <span><b>{{ item.name }}</b><small class="mono">{{ item.code }}</small></span>
+            <span><b>{{ item.name }}</b></span>
           </label>
         </div>
         <div v-if="!detailPermOptions.length" class="msg err">当前账号没有可下放的该模块子权限。</div>
@@ -289,7 +289,7 @@
           <div v-for="group in groupedAllPerms" :key="group.name" class="effective-group">
             <b>{{ group.name }}</b>
             <div v-for="item in group.items" :key="item.code" class="effective-row">
-              <span>{{ item.name }} <small class="mono">{{ item.code }}</small></span>
+              <span>{{ item.name }}</span>
               <span class="perm-tag" :class="permStatus(item.code, scopeRolePerms, scopeData.permissions || [])">
                 {{ permStatus(item.code, scopeRolePerms, scopeData.permissions || []) }}
               </span>
@@ -345,7 +345,7 @@
           <span class="qr-avatar">{{ (qrPerson.name || qrPerson.username || '用')[0] }}</span>
           <div>
             <b>{{ qrPerson.name || qrPerson.username }}</b>
-            <small class="mono">{{ qrPerson.username }} <em>{{ roleName(qrPerson.role) }}（{{ qrPerson.role }}）</em></small>
+            <small class="mono">{{ qrPerson.username }} <em>{{ roleName(qrPerson.role) }}</em></small>
           </div>
         </div>
         <div class="qr-meta">

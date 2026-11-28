@@ -1,7 +1,7 @@
 <template>
   <div class="entry-page">
     <div class="entry-card">
-      <h1>戴盟 MES</h1>
+      <h1>戴盟生产管理平台</h1>
       <p>请使用系统账号登录</p>
       <div class="entry-actions">
         <button class="btn primary" type="button" @click="router.push('/login')">登录</button>

@@ -7,8 +7,8 @@
           <rect width="24" height="25" rx="6" fill="#E61736" />
           <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
         </svg>
-        <span class="st-brand-words"><b>DAIMON</b><b>ROBOTICS</b></span>
-        <span class="st-title">戴盟 MES</span>
+        <span class="st-brand-words"><b>戴盟</b><b>机器人</b></span>
+        <span class="st-title">戴盟生产管理平台</span>
       </div>
 
       <div class="st-wo-pill">
@@ -43,7 +43,7 @@
       <div class="st-grid">
         <!-- ========== 左：扫码 ========== -->
         <section class="st-card st-scan">
-          <h3 class="st-scan-title">扫描或输入 16 位 SN 后回车</h3>
+          <h3 class="st-scan-title">扫描或输入 16 位序列号后回车</h3>
           <form class="st-scan-row" @submit.prevent="handleEnter">
             <AppIcon name="barcode" :size="18" decorative />
             <input
@@ -57,7 +57,7 @@
               placeholder="A1B2C3D4E5F6G7H8"
               :disabled="submitting"
             />
-            <button type="submit" class="st-scan-btn" :disabled="submitting || !sn.trim()" aria-label="查询 SN">
+            <button type="submit" class="st-scan-btn" :disabled="submitting || !sn.trim()" aria-label="查询序列号">
               <AppIcon name="search" :size="18" decorative />
             </button>
           </form>
@@ -80,18 +80,18 @@
           </div>
         </section>
 
-        <!-- ========== 中：当前 SN ========== -->
+        <!-- ========== 中：当前序列号 ========== -->
         <section class="st-card st-current">
           <div class="st-card-head">
             <h3 class="st-card-title current-title">
-              <span class="st-dot"></span>当前 SN
+              <span class="st-dot"></span>当前序列号
               <span class="st-check-badge"><AppIcon name="check" :size="12" decorative /></span>
             </h3>
             <div class="st-head-tools">
               <button class="st-tool" type="button" :class="{ on: voiceEnabled }" :aria-pressed="voiceEnabled" @click="toggleVoice">
                 {{ voiceEnabled ? '语音开' : '语音关' }}
               </button>
-              <button class="st-tool" type="button" :disabled="!snStatus" @click="openReplace">替换 SN</button>
+              <button class="st-tool" type="button" :disabled="!snStatus" @click="openReplace">替换序列号</button>
             </div>
           </div>
 
@@ -189,10 +189,10 @@
 
     <div v-if="replaceOpen" class="modal-mask" @click.self="replaceOpen = false">
       <div class="modal replace-modal" role="dialog" aria-modal="true">
-        <h3>替换 SN</h3>
-        <p class="mini">同一台设备换新标：数量不变，过站记录接续到新 SN，旧 SN 与新 SN 形成替换链可追溯。</p>
-        <div class="field"><label>当前 SN</label><input :value="sn" class="mono" readonly /></div>
-        <div class="field"><label>新 SN（16 位大写字母或数字）</label><input v-model="replaceNewSn" class="mono" placeholder="如：DAGY31269Q00012D" @keyup.enter="submitReplace" /></div>
+        <h3>替换序列号</h3>
+        <p class="mini">同一台设备换新标：数量不变，过站记录接续到新序列号，旧序列号与新序列号形成替换链可追溯。</p>
+        <div class="field"><label>当前序列号</label><input :value="sn" class="mono" readonly /></div>
+        <div class="field"><label>新序列号（16 位大写字母或数字）</label><input v-model="replaceNewSn" class="mono" placeholder="如：DAGY31269Q00012D" @keyup.enter="submitReplace" /></div>
         <div class="field"><label>替换原因</label><input v-model="replaceReason" placeholder="如：外壳更换后重新赋码" @keyup.enter="submitReplace" /></div>
         <div v-if="replaceError" class="msg err">{{ replaceError }}</div>
         <div class="modal-foot">
@@ -495,7 +495,7 @@ async function validateSnRealtime() {
   snDetail.value = null
   flowResult.value = ''
   if (!code || code.length < 16 || submitting.value) {
-    msg.value = '不是这个SN：SN 应为 16 位大写字母或数字'; ok.value = false; beep(false)
+    msg.value = '序列号格式不正确：应为 16 位大写字母或数字'; ok.value = false; beep(false)
     return
   }
   snValidating.value = true
@@ -514,7 +514,7 @@ async function validateSnRealtime() {
     msg.value = `SN ${code} 校验通过：当前人员、站点与工单 SN 池均匹配`; ok.value = true
     localStorage.setItem('mes_last_sn', code)
   } catch (e: any) {
-    msg.value = `不是这个SN：${e.message || '当前人员、站点或工单 SN 池不匹配'}`; ok.value = false; beep(false)
+    msg.value = `序列号校验未通过：${e.message || '当前人员、站点或工单序列号池不匹配'}`; ok.value = false; beep(false)
   } finally { snValidating.value = false }
 }
 
@@ -576,11 +576,11 @@ async function onStationScanResult(payload: { text: string; format: string }) {
   const upper = code.toUpperCase()
   if (upper === 'PASS' || upper.startsWith('PASS:')) {
     if (!snStatus.value) {
-      msg.value = '请先扫描 SN，再扫 PASS 码'; ok.value = false; beep(false); focusSn(); return
+      msg.value = '请先扫描序列号，再扫通过码'; ok.value = false; beep(false); focusSn(); return
     }
     const embedded = upper.slice(5).trim()
     if (embedded && embedded !== String(snStatus.value.sn || '').toUpperCase()) {
-      msg.value = `PASS 码 SN（${embedded}）与当前 SN 不一致`; ok.value = false; beep(false); focusSn(); return
+      msg.value = `通过码中的序列号（${embedded}）与当前序列号不一致`; ok.value = false; beep(false); focusSn(); return
     }
     await runStation('pass')
     return
@@ -724,7 +724,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-today-date { font-size: 12px; white-space: nowrap; }
 .st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
 
-/* ============ 中：当前 SN ============ */
+/* ============ 中：当前序列号 ============ */
 .st-current { display: flex; flex-direction: column; }
 .st-sn-display {
   font-size: 24px; font-weight: 700; letter-spacing: .02em; color: var(--st-ink);
