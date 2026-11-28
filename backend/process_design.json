@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T05:38:52.403282Z",
+  "updatedAt": "2026-11-28T12:30:42.919733Z",
   "groups": [
     {
       "id": "grp_main_flow",
@@ -45,7 +45,7 @@
       "relatedPersons": [
         {
           "code": "夹爪测试员",
-          "name": "卢嘉豪"
+          "name": "夹爪测试员"
         }
       ]
     },

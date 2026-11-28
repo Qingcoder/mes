@@ -637,3 +637,134 @@ body { -webkit-tap-highlight-color: transparent; }
 @media (prefers-reduced-motion: reduce) {
   .ring, .ticks, .beam, .halo { animation: none !important; }
 }
+
+/* ============ 登录页 · 简约白底卡片（设计稿） ============ */
+.login-page--simple {
+  --ring: none;
+  min-height: 100vh; padding: 40px 20px;
+  background: #F2F3F5; color: var(--ink);
+  display: flex; align-items: center; justify-content: center;
+  overflow: auto;
+}
+.login-page--simple::after { display: none; }
+.login-page--simple .login-center { z-index: 1; }
+
+.login-page--simple .login-card {
+  width: 100%; max-width: 620px;
+  background: #fff; border: 1px solid #ECEEF0; border-radius: 12px;
+  padding: 56px 60px 44px;
+  box-shadow: 0 18px 48px rgba(31,35,41,.10);
+  color: var(--ink);
+  -webkit-backdrop-filter: none; backdrop-filter: none;
+}
+
+.login-brand { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 26px; }
+.login-logo-mark { width: 56px; height: 58px; flex: none; display: block; }
+.login-wordmark { display: flex; flex-direction: column; line-height: 1.05; }
+.login-wordmark span {
+  font-family: Arial, "Helvetica Neue", sans-serif; font-weight: 800;
+  font-size: 25px; letter-spacing: .02em; color: #3A3D40;
+}
+.login-wordmark span:last-child { font-size: 22px; }
+
+.login-title { text-align: center; font-size: 28px; font-weight: 700; color: #242629; margin: 0 0 10px; }
+.login-subtitle { text-align: center; font-size: 15px; color: #8B8F94; margin: 0 0 34px; }
+
+.login-page--simple .auth-form { display: flex; flex-direction: column; }
+.login-page--simple .auth-form .field { margin-bottom: 22px; }
+.login-page--simple .auth-form label { font-size: 15px; font-weight: 600; color: #33373A; margin-bottom: 9px; }
+.login-page--simple .auth-form input {
+  height: 48px; border: 1px solid #DCDFE3; border-radius: 6px;
+  padding: 0 14px; font-size: 16px; color: #242629; background: #fff;
+  box-shadow: none; transition: border-color .15s, box-shadow .15s;
+}
+.login-page--simple .auth-form input::placeholder { color: #B7BBC0; }
+.login-page--simple .auth-form input:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(230,23,54,.10); }
+
+.password-field { position: relative; }
+.password-field input { padding-right: 46px !important; }
+.pwd-toggle {
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  width: 36px; height: 36px; display: grid; place-items: center;
+  border: 0; background: transparent; color: #8B8F94; cursor: pointer; border-radius: 6px;
+}
+.pwd-toggle:hover { color: #4A4E52; background: rgba(0,0,0,.03); }
+.pwd-toggle svg { width: 21px; height: 21px; }
+
+.login-page--simple .auth-form .msg.err { background: #FDECEA; color: var(--red); border-radius: 6px; margin-bottom: 14px; }
+.login-page--simple .login-card .btn.primary {
+  width: 100%; height: 50px; margin-top: 6px; border: 0; border-radius: 6px;
+  background: #D81E2E; color: #fff; font-size: 17px; font-weight: 700;
+  letter-spacing: .14em; box-shadow: 0 6px 14px rgba(216,30,46,.20);
+}
+.login-page--simple .login-card .btn.primary:hover { background: #C41625; }
+.login-page--simple .login-card .btn.primary:disabled { opacity: .65; }
+.login-footnote { text-align: center; font-size: 13px; color: #9A9EA3; margin: 26px 0 0; }
+
+@media (max-width: 900px) {
+  .login-page--simple { padding: 24px 16px; }
+  .login-page--simple .login-card { max-width: 520px; padding: 40px 28px 32px; }
+  .login-logo-mark { width: 48px; height: 50px; }
+  .login-wordmark span { font-size: 21px; }
+  .login-wordmark span:last-child { font-size: 18px; }
+  .login-title { font-size: 23px; }
+}
+@media (max-width: 480px) {
+  .login-page--simple .login-card { padding: 32px 20px 26px; border-radius: 10px; }
+  .login-title { font-size: 21px; }
+  .login-subtitle { margin-bottom: 26px; }
+}
+
+/* ============ 后台外壳 · 浅色设计稿（桌面端） ============ */
+@media (min-width: 769px) {
+  .app .sidebar {
+    width: 180px; background: #fff; border-right: 1px solid #ECEEF0;
+    box-shadow: none;
+  }
+  .app .brand {
+    display: flex; align-items: center; gap: 8px;
+    padding: 18px 16px; border-bottom: 1px solid #F0F1F3;
+  }
+  .app .brand-logo { width: 28px; height: 29px; flex: none; display: block; }
+  .app .brand-words { display: flex; flex-direction: column; line-height: 1.05; }
+  .app .brand-words b {
+    font-family: Arial, "Helvetica Neue", sans-serif; font-size: 10px;
+    font-weight: 800; letter-spacing: .02em; color: #3A3D40;
+  }
+  .app .nav { padding: 10px 8px; }
+  .app .nav-group { margin-bottom: 6px; }
+  .app .nav-group-title { display: none; }
+  .app .nav-group-items { display: grid; gap: 2px; }
+  .app .nav-node { margin-bottom: 2px; }
+  .app .nav-row .nav-item { flex: 1; }
+  .app .nav-item {
+    padding: 9px 12px; font-size: 13px; color: #555A60;
+    border-left: 0; border-radius: 6px; gap: 9px;
+  }
+  .app .nav-item:hover { background: #F6F7F9; color: #242629; border-left-color: transparent; }
+  .app .nav-item.active { background: #FDECEA; color: #E61736; font-weight: 700; box-shadow: none; }
+  .app .nav-toggle { display: none; }
+  .app .nav-children { margin-left: 12px; border-left: 1px solid #ECEEF0; }
+  .app .side-foot { display: none; }
+  .app .main { margin-left: 180px; }
+
+  .app .topbar {
+    height: 64px; padding: 0 24px; background: #fff; color: #242629;
+    border-bottom: 1px solid #ECEEF0; box-shadow: none;
+  }
+  .app .page-heading h1 { font-size: 18px; font-weight: 700; color: #242629; }
+  .app .page-heading p { font-size: 11px; color: #9A9EA3; margin-top: 2px; }
+  .app .topbar .global-search { display: none; }
+  .app .user-trigger { border: 0; background: transparent; padding: 4px 6px; }
+  .app .user-trigger .avatar {
+    width: 30px; height: 30px; font-size: 13px;
+    background: #E8EAED; color: #4A4E52; box-shadow: none;
+  }
+  .app .user-meta b { font-size: 13px; color: #242629; }
+  .app .user-meta small { font-size: 11px; color: #9A9EA3; }
+
+  .app .content { background: #F5F6F8; padding: 20px 24px 40px; }
+  .app .sub-nav { display: none; }
+  .app .card { border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(20,24,31,.05); }
+  .app .card::before { display: none; }
+}

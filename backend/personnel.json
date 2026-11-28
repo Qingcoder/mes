@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T05:38:52.412092Z",
+  "updatedAt": "2026-11-28T12:30:42.923156Z",
   "persons": [
     {
       "username": "主管",
@@ -130,6 +130,44 @@
           "name": "V2.5夹爪工装"
         }
       ]
+    },
+    {
+      "username": "夹爪",
+      "department": "",
+      "position": "",
+      "parentUsername": "admin",
+      "phone": "",
+      "status": "active",
+      "moduleGrants": {
+        "machine": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "material": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "method": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "environment": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        }
+      },
+      "relatedStations": [],
+      "relatedProducts": [],
+      "relatedEquipment": [],
+      "notes": "",
+      "createdBy": "admin",
+      "createdAt": "2026-11-28T12:30:42.902071Z",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-28T12:30:42.902071Z"
     }
   ],
   "permissionOverrides": {

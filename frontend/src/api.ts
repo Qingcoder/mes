@@ -206,6 +206,7 @@ async function req<T = any>(path: string, data?: any, method?: string): Promise<
 
 export const api = {
   login: (username: string, password: string) => req('/api/login', { username, password }),
+  accountQrLogin: (username: string) => req('/api/account/qr-login', { username }),
   accountProfile: () => req<any>('/api/account/profile'),
   updateAccountProfile: (payload: any) => req<any>('/api/account/profile', payload, 'PUT'),
   changeAccountPassword: (currentPassword: string, newPassword: string) =>
@@ -254,6 +255,15 @@ export const api = {
   querySN: (sn: string) => req(`/api/query/sn/${encodeURIComponent(sn)}`),
   queryWO: (id: number) => req(`/api/query/wo/${id}`),
   queryBox: (no: string) => req(`/api/query/box/${encodeURIComponent(no)}`),
+  ncrList: (params: { status?: string; keyword?: string } = {}) => {
+    const p = new URLSearchParams()
+    Object.entries(params).forEach(([k, v]) => { if (v) p.set(k, String(v)) })
+    return req<any[]>(`/api/ncrs${p.toString() ? '?' + p.toString() : ''}`)
+  },
+  ncrStats: () => req<Record<string, number>>('/api/ncrs/stats'),
+  ncrCreate: (d: any) => req('/api/ncrs', d, 'POST'),
+  ncrDispose: (id: number, d: any) => req(`/api/ncrs/${id}/dispose`, d, 'POST'),
+  ncrNote: (id: number, note: string) => req(`/api/ncrs/${id}/note`, { note }, 'PUT'),
   unifiedConfig: () => req('/api/unified/config'),
   unifiedHealth: () => req('/api/unified/health'),
   unifiedListWO: () => req<any[]>('/api/unified/wos'),

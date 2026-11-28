@@ -3,12 +3,16 @@
     <!-- ========== 顶栏：品牌 / 工单产品 / 操作员站点 ========== -->
     <header class="st-topbar">
       <div class="st-brand">
-        <span class="st-logo">D</span>
-        <b>戴盟 MES</b>
+        <svg class="st-logo" viewBox="0 0 24 25" aria-hidden="true">
+          <rect width="24" height="25" rx="6" fill="#E61736" />
+          <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
+        </svg>
+        <span class="st-brand-words"><b>DAIMON</b><b>ROBOTICS</b></span>
+        <span class="st-title">戴盟 MES</span>
       </div>
 
       <div class="st-wo-pill">
-        <AppIcon name="clipboard" :size="16" decorative />
+        <AppIcon name="clipboard" :size="15" decorative />
         <span class="st-k">工单</span>
         <b class="mono">{{ woNoLabel }}</b>
         <i class="st-divider" />
@@ -18,13 +22,15 @@
 
       <div class="st-meta">
         <span class="st-meta-item">
-          <AppIcon name="operator" :size="15" decorative />
-          <span class="st-k">操作员</span><b>{{ operator || '—' }}</b>
+          <AppIcon name="operator" :size="16" decorative />
+          <b>{{ operator || '—' }}</b>
         </span>
         <i class="st-divider" />
         <span class="st-meta-item">
-          <AppIcon name="station" :size="15" decorative />
-          <span class="st-k">站点</span><b>{{ currentStationLabel }}</b>
+          <AppIcon name="station" :size="16" decorative />
+          <select class="st-station-select" :value="station" @change="onStationChange">
+            <option v-for="opt in stationOptions" :key="opt.id" :value="opt.id">{{ opt.label }}</option>
+          </select>
         </span>
         <router-link v-if="isAdmin" class="st-backend" to="/dashboard">管理后台</router-link>
       </div>
@@ -55,34 +61,31 @@
               <AppIcon name="search" :size="18" decorative />
             </button>
           </form>
+          <button class="st-scan-camera" type="button" @click="openStationScanner">
+            <AppIcon name="scan" :size="16" decorative />扫码 / 拍照识别
+          </button>
 
           <p class="st-today">
-            今日本站：通过 <b class="ok">{{ stats.passed }}</b> / 不良 <b class="bad">{{ stats.failed }}</b>
+            <span>今日本站：通过 <b class="ok">{{ stats.passed }}</b> · 不良 <b class="bad">{{ stats.failed }}</b></span>
             <span v-if="stats.date" class="st-today-date">{{ stats.date }}</span>
           </p>
 
-          <div class="st-art" aria-hidden="true">
-            <svg class="st-art-mountain" viewBox="0 0 240 110" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round">
-              <path d="M4 106 L50 56 L82 90 L118 40 L168 100 L204 70 L236 106" />
-              <path d="M28 106 L70 70 L102 106" />
-              <circle cx="206" cy="24" r="9" />
-            </svg>
-            <svg class="st-art-arm" viewBox="0 0 120 120" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 108h46" />
-              <path d="M42 108V80a16 16 0 0 1 16-16h8" />
-              <circle cx="68" cy="60" r="8" />
-              <path d="M75 53l16-15" />
-              <circle cx="96" cy="34" r="6" />
-              <path d="M90 40l-7 9M102 39l5 11" />
-            </svg>
+          <div class="st-actions">
+            <button class="st-action primary" type="button" :disabled="!canJudge || submitting" @click="runStation('pass')">
+              <AppIcon name="check" :size="18" decorative />通过
+            </button>
+            <button class="st-action ghost" type="button" :disabled="!canJudge || submitting" @click="focusNcr">
+              <AppIcon name="alert" :size="18" decorative />不良
+            </button>
           </div>
         </section>
 
         <!-- ========== 中：当前 SN ========== -->
         <section class="st-card st-current">
           <div class="st-card-head">
-            <h3 class="st-card-title red">
-              <span class="st-disc red"><AppIcon name="check" :size="12" decorative /></span>当前 SN
+            <h3 class="st-card-title current-title">
+              <span class="st-dot"></span>当前 SN
+              <span class="st-check-badge"><AppIcon name="check" :size="12" decorative /></span>
             </h3>
             <div class="st-head-tools">
               <button class="st-tool" type="button" :class="{ on: voiceEnabled }" :aria-pressed="voiceEnabled" @click="toggleVoice">
@@ -132,15 +135,13 @@
             </ul>
             <router-link class="link" :to="{ path: '/sn-detail', query: { sn: snStatus?.sn } }">查看完整详情</router-link>
           </details>
-
-          <div class="st-dashed"><AppIcon name="lock" :size="15" decorative /></div>
         </section>
 
         <!-- ========== 右：工序流程 + 不良上报 ========== -->
         <div class="st-right">
           <section class="st-card st-flow">
             <h3 class="st-card-title">
-              <span class="st-disc red"><AppIcon name="check" :size="12" decorative /></span>工序流程
+              <span class="st-dot"></span>工序流程
             </h3>
             <ul class="st-steps">
               <li v-for="step in steps" :key="step.id" class="st-step" :class="step.state">
@@ -162,7 +163,7 @@
 
           <section class="st-card st-ncr" :class="{ focus: ncrFocused }">
             <h3 class="st-card-title">
-              <span class="st-disc red"><AppIcon name="building" :size="12" decorative /></span>不良上报
+              <span class="st-dot"></span>不良上报
               <button class="st-close" type="button" aria-label="清空不良上报" @click="resetNcr">✕</button>
             </h3>
 
@@ -180,16 +181,6 @@
               {{ submitting ? '提交中…' : '提交' }}
             </button>
           </section>
-        </div>
-
-        <!-- ========== 底部动作 ========== -->
-        <div class="st-actions">
-          <button class="st-action primary" type="button" :disabled="!canJudge || submitting" @click="runStation('pass')">
-            <AppIcon name="check" :size="18" decorative />通过
-          </button>
-          <button class="st-action ghost" type="button" :disabled="!canJudge || submitting" @click="focusNcr">
-            <AppIcon name="alert" :size="18" decorative />不良
-          </button>
         </div>
       </div>
     </main>
@@ -267,7 +258,15 @@ const stats = ref({ passed: 0, failed: 0, date: '', stationName: '' })
 const stationScanner = ref<any>(null)
 let audioCtx: AudioContext | null = null
 
-const failCodes = computed(() => flow.value.find(s => s.id === station.value)?.failCodes || [])
+const libraryFailCodes = ref<{ code: string; name: string }[]>([])
+const failCodes = computed(() => {
+  const configured = flow.value.find(s => s.id === station.value)?.failCodes || []
+  const seen = new Set(configured.map((item: any) => String(item.code || item).trim()))
+  return [
+    ...configured,
+    ...libraryFailCodes.value.filter(item => !seen.has(item.code)),
+  ]
+})
 /** 工单号：老数据可能没编号，退回到 #ID，保证工位屏可追溯 */
 const woNoLabel = computed(() => {
   const wo = assignedWo.value
@@ -278,18 +277,28 @@ const woNoLabel = computed(() => {
 const currentStationLabel = computed(() => {
   const step = flow.value.find(s => s.id === station.value)
   if (!step) return station.value || '未分配'
-  return step.code && step.code !== step.id ? `${step.code} ${step.name}` : (step.name || step.id)
+  return step.code && step.name && step.code !== step.name ? `${step.name} ${step.code}` : (step.name || step.id)
+})
+const stationOptions = computed(() => {
+  const options = flow.value.map(item => ({
+    id: String(item.id || ''),
+    label: item.code && item.name && item.code !== item.name ? `${item.name} ${item.code}` : (item.name || item.id || ''),
+  })).filter(item => item.id)
+  if (station.value && !options.some(item => item.id === station.value)) {
+    options.unshift({ id: station.value, label: station.value })
+  }
+  return options
 })
 const activeProduct = computed(() => snStatus.value?.productDetail || productDetail.value)
 const canJudge = computed(() => !!snStatus.value && !!sn.value.trim() && !submitting.value)
 
-/** 状态徽章：已通过=绿，待过站=灰，不良=红 */
+/** 状态徽章：已通过=绿，待过站=橙，不良=红 */
 const stateLabel = computed(() => stateText(snStatus.value?.state || ''))
 const stateClass = computed(() => {
   const state = String(snStatus.value?.state || '')
   if (['passed', 'station_done', 'completed', 'packed'].includes(state)) return 'ok'
   if (['failed', 'fail', 'rework', 'hold'].includes(state)) return 'bad'
-  return 'idle'
+  return 'pending'
 })
 
 /** 工序流程：正常站位按 SN 过站记录判定状态，末尾追加维修站 */
@@ -304,7 +313,7 @@ const steps = computed(() => {
     const hit = (set: Set<string>) => set.has(id) || set.has(code) || set.has(name)
     let state = 'pending'
     let hint = '待过站'
-    if (hit(passed)) { state = 'done'; hint = '已通过 ✓' }
+    if (hit(passed)) { state = 'done'; hint = '已通过' }
     else if (hit(failed)) { state = 'failed'; hint = '不良' }
     return { id, code, name, state, hint }
   })
@@ -322,6 +331,14 @@ const progressPercent = computed(() => {
 })
 
 function focusSn() { nextTick(() => snInput.value?.focus()) }
+function onStationChange(e: Event) {
+  station.value = (e.target as HTMLSelectElement).value
+  sn.value = ''; failCode.value = ''; snStatus.value = null; snDetail.value = null
+  msg.value = `已切换到 ${currentStationLabel.value}，请重新扫描 SN`; ok.value = true
+  try { localStorage.setItem('mes_station', station.value) } catch { /* 隐私模式忽略 */ }
+  void loadDefectCodes()
+  focusSn()
+}
 function beep(good: boolean) {
   try {
     if (!audioCtx) audioCtx = new AudioContext()
@@ -334,6 +351,16 @@ function beep(good: boolean) {
     g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18)
     o.start(t); o.stop(t + 0.2)
   } catch { /* 音频不可用时静默降级 */ }
+}
+
+async function loadDefectCodes() {
+  try {
+    const productCode = String(activeProduct.value?.code || productDetail.value?.code || '')
+    const rows: any[] = await api.defectCodes({ productCode, stationCode: station.value })
+    libraryFailCodes.value = rows
+      .filter(row => row?.code && row?.enabled !== false)
+      .map(row => ({ code: String(row.code), name: String(row.name || '') }))
+  } catch { libraryFailCodes.value = [] }
 }
 
 async function loadStats() {
@@ -369,11 +396,15 @@ onMounted(async () => {
     stations.value = flow.value.map((item: any) => item.id)
     pendingStation.value = String(route.query.station || '')
     woId.value = Number(ctx.wo.id)
-    station.value = stations.value[0] || ''
+    const savedStation = (() => { try { return localStorage.getItem('mes_station') || '' } catch { return '' } })()
+    station.value = pendingStation.value && stations.value.includes(pendingStation.value)
+      ? pendingStation.value
+      : (savedStation && stations.value.includes(savedStation) ? savedStation : (stations.value[0] || ''))
     if (!stations.value.length) {
       error.value = '当前人员或产品没有配置可用站点，请联系工艺/管理人员关联站点'
     }
     await loadStats()
+    await loadDefectCodes()
   } catch (e: any) {
     error.value = e.message || '工单自动分配失败'
   }
@@ -536,13 +567,24 @@ async function runStation(decision: 'pass' | 'fail', codeValue = '') {
 }
 
 function openStationScanner() {
-  if (isDesktop.value) return
   stationScanner.value?.open()
 }
 
 async function onStationScanResult(payload: { text: string; format: string }) {
   const code = (payload?.text || '').trim()
   if (!code) return
+  const upper = code.toUpperCase()
+  if (upper === 'PASS' || upper.startsWith('PASS:')) {
+    if (!snStatus.value) {
+      msg.value = '请先扫描 SN，再扫 PASS 码'; ok.value = false; beep(false); focusSn(); return
+    }
+    const embedded = upper.slice(5).trim()
+    if (embedded && embedded !== String(snStatus.value.sn || '').toUpperCase()) {
+      msg.value = `PASS 码 SN（${embedded}）与当前 SN 不一致`; ok.value = false; beep(false); focusSn(); return
+    }
+    await runStation('pass')
+    return
+  }
   sn.value = code
   beep(true)
   focusSn()
@@ -554,79 +596,77 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 <style scoped>
 /* ============ 设计变量（对齐参考图） ============ */
 .station-page {
-  --st-bg: #f3f4f6;
+  --st-bg: #F6F7F9;
   --st-card: #fff;
-  --st-radius: 14px;
-  --st-top: #0e1a2b;
-  --st-top-2: #16243a;
+  --st-radius: 12px;
+  --st-top: #fff;
+  --st-top-2: #fff;
   --st-red: var(--red);
   --st-green: #16a34a;
-  --st-ink: var(--ink);
-  --st-muted: var(--muted);
-  --st-line: var(--line);
+  --st-ink: #242629;
+  --st-muted: #8B8F94;
+  --st-line: #E8EAED;
   min-height: 100%;
-  background:
-    radial-gradient(circle at 12% 8%, rgba(230,23,54,.05), transparent 42%),
-    radial-gradient(circle at 88% 92%, rgba(46,111,232,.05), transparent 45%),
-    var(--st-bg);
+  background: var(--st-bg);
 }
 
 /* ============ 顶栏 ============ */
 .st-topbar {
   display: flex; align-items: center; gap: 16px;
-  height: 56px; padding: 0 18px;
-  background: linear-gradient(180deg, var(--st-top-2), var(--st-top));
-  color: #fff; position: sticky; top: 0; z-index: 20;
-  box-shadow: 0 2px 14px rgba(10,11,13,.35);
+  height: 56px; padding: 0 20px;
+  background: #fff; color: var(--st-ink);
+  border-bottom: 1px solid #ECEEF0; position: sticky; top: 0; z-index: 20;
+  box-shadow: 0 1px 4px rgba(20,24,31,.04);
 }
 .st-brand { display: flex; align-items: center; gap: 10px; flex: none; }
-.st-logo {
-  width: 30px; height: 30px; border-radius: 8px; background: var(--st-red);
-  display: grid; place-items: center; font-weight: 800; font-size: 16px; color: #fff;
-  box-shadow: 0 0 12px rgba(230,23,54,.5);
+.st-logo { width: 30px; height: 31px; flex: none; display: block; }
+.st-brand-words { display: flex; flex-direction: column; line-height: 1.05; }
+.st-brand-words b {
+  font-family: Arial, "Helvetica Neue", sans-serif; font-size: 11px;
+  font-weight: 800; letter-spacing: .02em; color: #3A3D40;
 }
-.st-brand b { font-size: 17px; letter-spacing: .02em; }
+.st-title { margin-left: 8px; padding-left: 14px; border-left: 1px solid var(--st-line); font-size: 16px; font-weight: 700; color: #242629; white-space: nowrap; }
 .st-wo-pill {
   display: flex; align-items: center; gap: 8px; flex: 0 1 auto; min-width: 0;
   margin: 0 auto; padding: 7px 16px; border-radius: 999px;
-  background: rgba(255,255,255,.06); border: 1px solid rgba(255,255,255,.14);
-  color: rgba(255,255,255,.72); font-size: 13px; white-space: nowrap; overflow: hidden;
+  background: #F3F4F6; border: 1px solid #E9EBEE;
+  color: #6B7076; font-size: 13px; white-space: nowrap; overflow: hidden;
 }
-.st-wo-pill b { color: #fff; font-size: 13px; }
-.st-k { color: rgba(255,255,255,.55); }
-.st-divider { width: 1px; height: 16px; background: rgba(255,255,255,.22); display: inline-block; }
-.st-meta { display: flex; align-items: center; gap: 10px; flex: none; font-size: 13px; }
-.st-meta-item { display: flex; align-items: center; gap: 6px; color: rgba(255,255,255,.6); }
-.st-meta-item b { color: #fff; }
+.st-wo-pill b { color: #242629; font-size: 13px; }
+.st-k { color: #8B8F94; }
+.st-divider { width: 1px; height: 16px; background: #DDE0E4; display: inline-block; }
+.st-meta { display: flex; align-items: center; gap: 12px; flex: none; font-size: 13px; color: #4A4E52; }
+.st-meta-item { display: flex; align-items: center; gap: 6px; color: #6B7076; }
+.st-meta-item b { color: #242629; }
 .st-backend {
-  margin-left: 4px; border: 1px solid rgba(255,255,255,.22); border-radius: 999px;
-  padding: 3px 10px; font-size: 11px; color: rgba(255,255,255,.75); text-decoration: none; white-space: nowrap;
+  margin-left: 4px; border: 1px solid #D8DCE0; border-radius: 8px;
+  padding: 6px 12px; font-size: 12px; color: #4A4E52;
+  text-decoration: none; white-space: nowrap; background: #fff;
 }
-.st-backend:hover { background: rgba(255,255,255,.12); color: #fff; }
+.st-backend:hover { background: #F6F7F9; border-color: var(--st-red); color: var(--st-red); }
+.st-station-select {
+  border: 1px solid #D8DCE0; border-radius: 6px; background: #fff;
+  color: #242629; font-size: 13px; font-weight: 600; padding: 4px 8px;
+  max-width: 180px; font-family: inherit; cursor: pointer;
+}
 
 /* ============ 主区 ============ */
-.st-main { padding: 18px 20px 24px; }
+.st-main { padding: 22px 24px 28px; }
 .st-msg { margin-bottom: 12px; }
 .st-grid {
   display: grid;
-  grid-template-columns: minmax(300px, 1.05fr) minmax(280px, 1fr) minmax(280px, .95fr);
-  grid-template-areas: "scan current right" "actions actions right";
-  gap: 16px; align-items: start;
+  grid-template-columns: minmax(320px, 1.05fr) minmax(300px, 1fr) minmax(300px, .95fr);
+  grid-template-areas: "scan current right";
+  gap: 16px; align-items: stretch;
 }
 .st-scan { grid-area: scan; }
 .st-current { grid-area: current; }
-.st-right { grid-area: right; display: grid; gap: 14px; }
-/* 底部动作与上方两张卡片等宽对齐（通过=左卡宽，不良=中卡宽） */
-.st-actions {
-  grid-area: actions; display: grid;
-  grid-template-columns: minmax(300px, 1.05fr) minmax(280px, 1fr);
-  gap: 16px;
-}
+.st-right { grid-area: right; display: grid; grid-template-rows: auto 1fr; gap: 14px; }
 
 /* ============ 卡片 ============ */
 .st-card {
   background: var(--st-card); border: 1px solid var(--st-line); border-radius: var(--st-radius);
-  padding: 18px; box-shadow: 0 2px 10px rgba(20,24,31,.05);
+  padding: 20px; box-shadow: 0 2px 10px rgba(20,24,31,.05);
 }
 .st-card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .st-card-title {
@@ -635,9 +675,10 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 }
 .st-card-title.red { color: var(--st-red); }
 .st-card-head .st-card-title { margin-bottom: 10px; }
-.st-disc {
-  width: 18px; height: 18px; border-radius: 50%; display: inline-grid; place-items: center;
-  background: var(--st-red); color: #fff; flex: none;
+.st-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--st-red); flex: none; }
+.current-title .st-check-badge {
+  width: 20px; height: 20px; border-radius: 50%; margin-left: 2px;
+  background: #E8F6EC; color: var(--st-green); display: grid; place-items: center;
 }
 .st-head-tools { display: flex; gap: 6px; }
 .st-tool {
@@ -649,72 +690,72 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-tool:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ============ 左：扫码 ============ */
-.st-scan { position: relative; overflow: hidden; min-height: 300px; display: flex; flex-direction: column; }
-.st-scan-title { margin: 0 0 16px; text-align: center; font-size: 15px; font-weight: 600; color: var(--st-ink); }
+.st-scan { position: relative; display: flex; flex-direction: column; min-height: 560px; }
+.st-scan-title { margin: 0 0 18px; text-align: center; font-size: 15px; font-weight: 600; color: var(--st-ink); }
 .st-scan-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
-  height: 52px; padding: 0 6px 0 14px;
-  border: 2px solid var(--st-red); border-radius: 10px; background: #fff;
-  box-shadow: 0 0 0 4px rgba(230,23,54,.08); transition: box-shadow .15s, border-color .15s;
+  height: 46px; padding: 0 6px 0 12px;
+  border: 1px solid #DDE0E4; border-radius: 8px; background: #fff;
+  transition: border-color .15s, box-shadow .15s;
 }
-.st-scan-row:focus-within { box-shadow: 0 0 0 6px rgba(230,23,54,.14); }
-.st-scan-row > .app-icon { color: var(--st-red); }
+.st-scan-row:focus-within { border-color: var(--st-red); box-shadow: 0 0 0 3px rgba(230,23,54,.08); }
+.st-scan-row > .app-icon { color: #8B8F94; }
 .st-scan-row input {
   width: 100%; min-width: 0; height: 100%; border: 0 !important; padding: 0; background: transparent !important;
-  box-shadow: none !important; outline: none; font-size: 19px; letter-spacing: .04em; color: var(--st-ink);
+  box-shadow: none !important; outline: none; font-size: 16px; letter-spacing: .01em; color: var(--st-ink);
 }
 .st-scan-btn {
-  width: 38px; height: 38px; border: 0; border-radius: 8px; background: var(--st-red); color: #fff;
+  width: 36px; height: 34px; border: 0; border-radius: 6px; background: var(--st-red); color: #fff;
   display: grid; place-items: center; cursor: pointer; transition: background .15s, transform .1s;
 }
-.st-scan-btn:hover:not(:disabled) { background: var(--red-hover); }
+.st-scan-btn:hover:not(:disabled) { background: #C41625; }
 .st-scan-btn:active:not(:disabled) { transform: scale(.94); }
 .st-scan-btn:disabled { opacity: .5; cursor: not-allowed; }
-.st-today { margin: 14px 0 0; text-align: center; font-size: 13px; color: var(--st-muted); }
+.st-scan-camera {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  margin-top: 10px; padding: 6px 12px; border: 1px solid #DDE0E4;
+  border-radius: 6px; background: #fff; color: #4A4E52;
+  font-size: 13px; cursor: pointer; font-family: inherit;
+}
+.st-scan-camera:hover { border-color: var(--st-red); color: var(--st-red); }
+.st-today { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 0; font-size: 12px; color: var(--st-muted); }
 .st-today b.ok { color: var(--st-green); font-weight: 700; }
 .st-today b.bad { color: var(--st-red); font-weight: 700; }
-.st-today-date { margin-left: 6px; font-size: 11px; }
-.st-art { position: absolute; inset: auto 0 0 0; height: 132px; pointer-events: none; opacity: .9; }
-.st-art-mountain { position: absolute; left: 4%; bottom: 0; width: 62%; color: rgba(120,128,140,.35); }
-.st-art-arm { position: absolute; right: 6%; bottom: 4px; width: 27%; color: rgba(230,23,54,.75); }
+.st-today-date { font-size: 12px; white-space: nowrap; }
+.st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
 
 /* ============ 中：当前 SN ============ */
 .st-current { display: flex; flex-direction: column; }
 .st-sn-display {
-  font-size: 26px; font-weight: 700; letter-spacing: .04em; color: var(--st-ink);
-  text-align: center; padding: 6px 0 12px; word-break: break-all;
+  font-size: 24px; font-weight: 700; letter-spacing: .02em; color: var(--st-ink);
+  text-align: left; padding: 4px 0 14px; word-break: break-all;
 }
 .st-hr { height: 1px; background: var(--st-line); margin-bottom: 14px; }
 .st-field { margin-bottom: 12px; }
-.st-field label, .st-ncr label { display: block; font-size: 12px; color: var(--st-muted); margin-bottom: 6px; }
+.st-field label { display: block; font-size: 12px; color: var(--st-muted); margin-bottom: 6px; }
+.st-ncr label { display: block; font-size: 13px; color: #33373A; font-weight: 600; margin-bottom: 8px; }
 .st-badge {
   display: inline-flex; align-items: center; gap: 5px; border-radius: 999px; padding: 4px 12px;
   font-size: 12px; font-weight: 600; background: #f0f2f5; color: var(--gray);
 }
 .st-badge.ok { background: #e7f7ed; color: var(--st-green); }
+.st-badge.pending { background: #FFF3E2; color: #C77700; }
 .st-badge.bad { background: var(--red-soft); color: var(--st-red); }
 .st-station-box {
-  display: flex; align-items: center; gap: 12px; border: 1px solid var(--st-line); border-radius: 10px;
-  padding: 10px 14px; margin-bottom: 14px; background: #fafbfc;
+  display: flex; align-items: center; gap: 12px; border: 1px solid #ECEEF0; border-radius: 8px;
+  padding: 14px; margin-bottom: 14px; background: #F8F9FA;
 }
-.st-station-box .app-icon { color: var(--st-red); }
+.st-station-box .app-icon { color: #6B7076; }
 .st-station-box label { display: block; font-size: 11px; color: var(--st-muted); }
 .st-station-box b { font-size: 17px; color: var(--st-ink); }
 .st-progress { margin-bottom: 12px; }
-.st-progress-head { font-size: 12px; color: var(--st-muted); margin-bottom: 6px; }
-.st-progress-track { height: 8px; border-radius: 999px; background: #eceef1; overflow: hidden; }
+.st-progress-head { text-align: right; font-size: 12px; color: var(--st-muted); margin-bottom: 6px; }
+.st-progress-track { height: 6px; border-radius: 999px; background: #eceef1; overflow: hidden; }
 .st-progress-track i {
   display: block; height: 100%; border-radius: 999px;
   background: linear-gradient(90deg, #ff5a72, var(--st-red)); transition: width .3s;
 }
-.st-order { text-align: center; font-size: 12px; color: var(--st-muted); }
-.st-dashed {
-  display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 10px;
-  color: rgba(230,23,54,.65);
-}
-.st-dashed::before, .st-dashed::after {
-  content: ''; flex: 1; border-top: 1px dashed rgba(230,23,54,.45);
-}
+.st-order { text-align: center; font-size: 12px; color: var(--st-muted); margin-top: 12px; }
 .st-log { margin-top: 12px; border-top: 1px dashed var(--st-line); padding-top: 10px; }
 .st-log summary { font-size: 12px; color: var(--st-muted); cursor: pointer; }
 .st-log ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 5px; }
@@ -728,9 +769,9 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .st-step {
   display: flex; align-items: center; gap: 12px; border: 1px solid var(--st-line);
-  border-radius: 10px; padding: 10px 12px; transition: border-color .15s, background .15s;
+  border-radius: 8px; padding: 12px; transition: border-color .15s, background .15s;
 }
-.st-step.done { border-color: #b7e6c7; background: #f1fbf4; }
+.st-step.done { border-color: #D6EFDE; background: #F1FBF4; }
 .st-step.failed { border-color: #f5c2c9; background: #fef6f7; }
 .st-step-icon { display: inline-flex; flex: none; color: var(--st-muted); }
 .st-step.done .st-step-icon { color: var(--st-green); }
@@ -752,13 +793,13 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 }
 .st-close:hover { color: var(--st-ink); background: #f0f2f5; }
 .st-ncr select {
-  width: 100%; height: 38px; border: 1px solid var(--st-line); border-radius: 8px; padding: 0 10px;
-  background: #fff; font-size: 13px; color: var(--st-ink); margin-bottom: 12px;
+  width: 100%; height: 40px; border: 1px solid #DDE0E4; border-radius: 8px; padding: 0 10px;
+  background: #fff; font-size: 13px; color: var(--st-ink); margin-bottom: 14px;
 }
 .st-ncr select:focus { outline: none; border-color: var(--st-red); box-shadow: 0 0 0 3px rgba(230,23,54,.1); }
 .st-ncr textarea {
-  width: 100%; min-height: 74px; resize: vertical; border: 1px solid var(--st-line); border-radius: 8px;
-  padding: 9px 10px; font-size: 13px; font-family: inherit; color: var(--st-ink);
+  width: 100%; min-height: 82px; resize: vertical; border: 1px solid #DDE0E4; border-radius: 8px;
+  padding: 10px; font-size: 13px; font-family: inherit; color: var(--st-ink);
 }
 .st-ncr textarea:focus { outline: none; border-color: var(--st-red); box-shadow: 0 0 0 3px rgba(230,23,54,.1); }
 .st-counter { text-align: right; font-size: 11px; color: var(--st-muted); margin: 4px 0 12px; }
@@ -772,19 +813,19 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 
 /* ============ 底部动作 ============ */
 .st-action {
-  height: 54px; border-radius: 12px; font-size: 17px; font-weight: 700; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  height: 48px; border-radius: 8px; font-size: 15px; font-weight: 700; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
   transition: background .15s, transform .1s, box-shadow .15s;
 }
 .st-action.primary {
-  border: 0; background: linear-gradient(180deg, #f5334f, var(--st-red)); color: #fff;
-  box-shadow: 0 6px 16px rgba(230,23,54,.28);
+  border: 0; background: var(--st-red); color: #fff;
+  box-shadow: 0 6px 14px rgba(230,23,54,.18);
 }
-.st-action.primary:hover:not(:disabled) { background: var(--red-hover); box-shadow: 0 8px 20px rgba(230,23,54,.34); }
+.st-action.primary:hover:not(:disabled) { background: #C41625; box-shadow: 0 8px 18px rgba(230,23,54,.24); }
 .st-action.primary:active:not(:disabled) { transform: translateY(1px); }
 .st-action.ghost {
-  border: 1px solid var(--st-line); background: #fff; color: var(--st-ink);
-  box-shadow: 0 2px 8px rgba(20,24,31,.05);
+  border: 1px solid #DDE0E4; background: #fff; color: var(--st-ink);
+  box-shadow: 0 2px 8px rgba(20,24,31,.04);
 }
 .st-action.ghost:hover:not(:disabled) { border-color: var(--st-red); color: var(--st-red); }
 .st-action:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
@@ -792,21 +833,21 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 /* ============ 响应式 ============ */
 @media (max-width: 1180px) {
   .st-grid {
-    grid-template-columns: minmax(280px, 1fr) minmax(280px, 1fr);
-    grid-template-areas: "scan current" "actions actions" "right right";
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "scan current" "right right";
   }
-  .st-right { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .st-right { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
 }
 @media (max-width: 860px) {
   .st-topbar { height: auto; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; }
+  .st-brand { width: 100%; }
   .st-wo-pill { order: 3; width: 100%; margin: 0; justify-content: center; }
   .st-meta { margin-left: auto; }
   .st-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "scan" "current" "actions" "right";
+    grid-template-areas: "scan" "current" "right";
   }
   .st-right { grid-template-columns: minmax(0, 1fr); }
-  .st-actions { grid-template-columns: 1fr; }
   .st-action { height: 50px; }
   .st-main { padding: 14px 12px 20px; }
   .st-sn-display { font-size: 21px; }

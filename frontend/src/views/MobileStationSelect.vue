@@ -1,0 +1,91 @@
+<template>
+  <div class="m-select">
+    <header class="m-head">
+      <button class="m-back" type="button" @click="router.back()">‹</button>
+      <b>选择作业站点</b>
+      <span class="m-user">◎</span>
+    </header>
+    <p class="m-lead">根据当前账号权限，可作业以下站点</p>
+
+    <div class="m-person">
+      <span class="m-avatar">{{ (user?.name || '操')[0] }}</span>
+      <div>
+        <small>操作员 {{ user?.name || '—' }}</small>
+        <b>{{ wo?.wo_no || '—' }} · {{ wo?.product || '—' }}</b>
+      </div>
+    </div>
+
+    <button
+      v-for="(item, index) in stations"
+      :key="item.id"
+      class="m-station"
+      :class="{ done: index === 0 }"
+      type="button"
+      @click="choose(item)"
+    >
+      <span class="m-st-icon">{{ index === 0 ? '▣' : (index === 1 ? '⚙' : '✓') }}</span>
+      <span class="m-st-main">
+        <b>{{ item.name }} {{ item.code }}</b>
+        <small>编号 {{ item.code }} · {{ index === 0 ? '已完成' : '进行中' }}</small>
+      </span>
+      <span class="m-badge">{{ index === 0 ? '已完成' : '可作业' }}</span>
+      <span class="m-chevron">›</span>
+    </button>
+
+    <p v-if="error" class="m-error">{{ error }}</p>
+    <p class="m-count">共 {{ stations.length }} 个授权站点</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { computed, onMounted, ref } from 'vue'
+import { useRouter } from 'vue-router'
+import { api, getUser } from '../api'
+
+const router = useRouter()
+const user = getUser()
+const wo = ref<any>(null)
+const flow = ref<any[]>([])
+const error = ref('')
+const stations = computed(() => flow.value.map(item => ({
+  id: String(item.id || ''),
+  code: String(item.code || item.id || ''),
+  name: String(item.name || item.id || ''),
+})))
+
+onMounted(async () => {
+  try {
+    const ctx: any = await api.unifiedStationContext('/station')
+    wo.value = ctx.wo || null
+    flow.value = ctx.flow || []
+  } catch (e: any) { error.value = e.message || '站点列表加载失败' }
+})
+function choose(item: { id: string; code: string }) {
+  router.push({ path: `/m/station/${encodeURIComponent(item.id || item.code)}` })
+}
+</script>
+
+<style scoped>
+.m-select { max-width: 430px; min-height: 100vh; margin: 0 auto; background: #F4F5F7; padding-bottom: 30px; }
+.m-head { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #fff; border-bottom: 1px solid #ECEEF0; }
+.m-head b { font-size: 16px; color: #242629; }
+.m-back { border: 0; background: transparent; font-size: 28px; color: #242629; cursor: pointer; line-height: 1; }
+.m-user { font-size: 18px; color: #6B7076; }
+.m-lead { font-size: 13px; color: #8B8F94; padding: 16px 18px 10px; }
+.m-person { display: flex; align-items: center; gap: 12px; margin: 0 18px 16px; padding: 14px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(20,24,31,.05); }
+.m-avatar { width: 44px; height: 44px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; }
+.m-person small { display: block; font-size: 12px; color: #8B8F94; margin-bottom: 4px; }
+.m-person b { font-size: 14px; color: #242629; }
+.m-station { width: calc(100% - 36px); margin: 0 18px 12px; display: flex; align-items: center; gap: 12px; text-align: left; background: #fff; border: 1px solid #E8EAED; border-radius: 12px; padding: 14px; cursor: pointer; }
+.m-station.done { opacity: .65; background: #FAFBFC; }
+.m-st-icon { width: 42px; height: 42px; border-radius: 12px; background: #FDECEA; color: #D81E2E; display: grid; place-items: center; font-size: 20px; flex: none; }
+.m-station.done .m-st-icon { background: #E8EAED; color: #8B8F94; }
+.m-st-main { flex: 1; min-width: 0; }
+.m-st-main b { display: block; font-size: 15px; color: #242629; margin-bottom: 4px; }
+.m-st-main small { font-size: 12px; color: #8B8F94; }
+.m-badge { font-size: 11px; padding: 3px 8px; border-radius: 10px; background: #E8F4EE; color: #1A7A4C; }
+.m-station.done .m-badge { background: #F0F2F5; color: #8B8F94; }
+.m-chevron { color: #D81E2E; font-size: 20px; }
+.m-error { color: #D81E2E; font-size: 13px; margin: 0 18px; }
+.m-count { text-align: center; font-size: 12px; color: #9A9EA3; margin-top: 20px; }
+</style>

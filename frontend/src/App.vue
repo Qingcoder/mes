@@ -1,35 +1,6 @@
 <template>
-  <div v-if="isLogin" class="login-page">
-    <!-- 全局深色科技背景 -->
-    <div class="hud-grid"></div>
-    <div class="hud-corners"><i></i><i></i><i></i><i></i></div>
-
-    <!-- 左上角品牌区：戴盟 logo + 生产管理平台 -->
-    <div class="login-top-brand">
-      <DaimonLogo class="login-top-logo" />
-      <div class="brand-title">MES 生产管理平台</div>
-    </div>
-
-    <!-- 反应堆环作为背景水印（不占布局，居中偏后） -->
-    <div class="bg-core">
-      <div class="hud">
-        <i class="ring r1"></i>
-        <i class="ring r2"></i>
-        <i class="ring r3"></i>
-        <i class="ring r4"></i>
-        <i class="ring r5"></i>
-        <i class="ticks"></i>
-        <i class="arc-red"></i>
-        <i class="arc-blue"></i>
-        <i class="core-disc"></i>
-        <i class="halo"></i>
-      </div>
-    </div>
-
-    <!-- 居中登录卡 -->
+  <div v-if="isLogin" class="login-page login-page--simple">
     <div class="login-center"><router-view /></div>
-
-    <div class="foot">戴盟（深圳）机器人科技有限公司<span class="version-mark"> · V1.0</span></div>
   </div>
 
   <!-- 扫码确认页：自带背景，裸渲染不套布局 -->
@@ -41,7 +12,7 @@
   <!-- 专注作业页：只保留过站与详情，隐藏其他前端入口 -->
   <div v-else-if="isFocus" class="focus-app">
     <!-- 站点作业页自带顶栏，这里不再重复一条操作条 -->
-    <div v-if="route.path !== '/station'" class="focus-actions">
+    <div v-if="route.path !== '/station' && !route.path.startsWith('/m/')" class="focus-actions">
       <span class="focus-role">{{ roleViewLabel }}</span>
       <button v-if="route.path === '/station'" class="focus-link" @click="router.push('/sn-detail')">详情</button>
       <button v-else class="focus-link" @click="router.push('/station')">过站</button>
@@ -49,7 +20,7 @@
       <button v-if="canManageAccess && route.path !== '/access-control'" class="focus-link" @click="router.push('/access-control')">权限</button>
       <button class="focus-link" @click="logout">退出</button>
     </div>
-    <main class="focus-content" :class="{ bare: route.path === '/station' }">
+    <main class="focus-content" :class="{ bare: route.path === '/station' || route.path.startsWith('/m/') }">
       <div v-if="route.query.denied" class="msg err">无权限访问：{{ route.query.denied }}</div>
       <router-view />
     </main>
@@ -58,9 +29,11 @@
   <div v-else class="app">
     <aside class="sidebar">
       <div class="brand">
-        <span class="mark">D</span>
-        <b>戴盟 MES</b>
-        <small class="version-mark">生产管理平台 V1.0</small>
+        <svg class="brand-logo" viewBox="0 0 24 25" aria-hidden="true">
+          <rect width="24" height="25" rx="6" fill="#E61736" />
+          <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
+        </svg>
+        <span class="brand-words"><b>DAIMON</b><b>ROBOTICS</b></span>
       </div>
       <nav class="nav">
         <div v-for="group in navGroups" :key="group.key" class="nav-group">
@@ -103,8 +76,10 @@
     </aside>
     <div class="main">
       <header class="topbar">
-        <h1>{{ title }}</h1>
-        <span class="role-badge" :class="roleView">{{ roleViewLabel }}</span>
+        <div class="page-heading">
+          <h1>{{ title }}</h1>
+          <p>{{ breadcrumb }} / {{ title }}</p>
+        </div>
         <div class="sep"></div>
         <div v-if="canSearchAny" class="global-search" @click.stop>
           <div class="gs-box" :class="{ active: searchOpen, 'no-clear': !searchText }">
@@ -199,7 +174,6 @@ import {
   api, clearToken, getToken, getUser, getPermissions, setPermissions, setUser,
   setPreviewRole, getPreviewRole, clearPreviewRole, globalSearch,
 } from './api'
-import DaimonLogo from './components/DaimonLogo.vue'
 import InAppScanner from './components/InAppScanner.vue'
 import AccountProfileDialog from './components/AccountProfileDialog.vue'
 import { AppIcon } from './components/icons'
@@ -228,6 +202,11 @@ const isFocus = computed(() => !!findAppRoute(route.path)?.focus)
 const canManageAccess = computed(() => hasAccessManagePerm(myPerms.value))
 const canSwitchRole = computed(() => hasPerm(myPerms.value, 'system:role:manage') || user.value?.role === 'admin')
 const title = computed(() => findAppRoute(route.path)?.label || '戴盟 MES 生产管理平台')
+const breadcrumb = computed(() => {
+  const group = findAppRoute(route.path)?.group
+  const map: Record<string, string> = { ops: '现场作业', supervisor: '生产管理', config: '系统管理' }
+  return map[group || ''] || '生产管理'
+})
 const user = ref(getUser())
 const previewRole = ref(getPreviewRole())
 const userOpen = ref(false)

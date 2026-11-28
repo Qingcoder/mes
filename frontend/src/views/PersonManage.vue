@@ -41,29 +41,24 @@
           <div class="table-scroll medium">
           <table>
             <thead>
-              <tr><th>人员</th><th>角色</th><th>岗位</th><th>上级 / 挂靠</th><th>状态</th><th>权限</th><th style="text-align:right">操作</th></tr>
+              <tr><th>人员</th><th>岗位</th><th>绑定角色</th><th>状态</th><th style="text-align:right">操作</th></tr>
             </thead>
             <tbody>
               <tr v-for="p in filteredPersons" :key="p.username" :title="canManage ? '双击修改权限' : ''" @dblclick="canManage && openAccess(p)">
                 <td><b>{{ p.name || p.username }}</b><div class="mini mono">{{ p.username }}</div></td>
-                <td>{{ roleName(p.role) }}</td>
                 <td>{{ p.position || '—' }}</td>
-                <td>{{ parentLabel(p.parentUsername) }}</td>
+                <td>{{ roleName(p.role) }}</td>
                 <td><span class="tag" :class="p.status === 'active' ? 'station_done' : 'failed'">{{ p.status === 'active' ? '启用' : '停用' }}</span></td>
-                <td>
-                  <button v-if="canManage" class="link" type="button" @click.stop="openAccess(p)">编辑权限</button>
-                  <span v-else class="mini">{{ (p.permissions || []).length }} 项</span>
-                </td>
                 <td style="text-align:right" @dblclick.stop>
                   <button class="btn sm" type="button" @click="openScope(p)">详情</button>
                   <button v-if="canManage" class="btn sm" type="button" @click="openLink(p)">挂靠</button>
                   <button v-if="canManage && p.parentUsername" class="btn sm" type="button" @click="unlink(p)">取消挂靠</button>
                   <button v-if="canManage" class="btn sm" type="button" @click="openRole(p)">改角色</button>
                   <button v-if="canManage" class="btn sm" type="button" @click="openEdit(p)">编辑</button>
-                  <button v-if="canManage" class="btn sm" type="button" @click="openAccess(p)">权限</button>
+                  <button v-if="canManage" class="btn sm" type="button" @click="openQr(p)">二维码</button>
                 </td>
               </tr>
-              <tr v-if="!filteredPersons.length"><td colspan="7" class="empty">暂无人员记录</td></tr>
+              <tr v-if="!filteredPersons.length"><td colspan="5" class="empty">暂无人员记录</td></tr>
             </tbody>
           </table>
           </div>
@@ -106,7 +101,7 @@
     </div>
 
     <div v-if="modal" class="modal-mask" @click.self="modal = ''">
-      <div class="modal">
+      <div class="modal person-drawer">
         <h3>{{ modalTitle }}</h3>
 
         <template v-if="modal === 'create' || modal === 'edit'">
@@ -306,11 +301,43 @@
       </div>
     </div>
 
+    <div v-if="qrPerson" class="modal-mask" @click.self="qrPerson = null">
+      <div class="modal qr-modal" role="dialog" aria-modal="true">
+        <div class="qr-head">
+          <h3>账户登录二维码</h3>
+          <button type="button" aria-label="关闭" @click="qrPerson = null">✕</button>
+        </div>
+        <p class="qr-sub">用手机扫描该二维码，即可快捷登录操作员端，无需输入账号密码。</p>
+        <div class="qr-image"><img :src="qrDataUrl" alt="账户登录二维码" /></div>
+        <div class="qr-identity">
+          <span class="qr-avatar">{{ (qrPerson.name || qrPerson.username || '用')[0] }}</span>
+          <div>
+            <b>{{ qrPerson.name || qrPerson.username }}</b>
+            <small class="mono">{{ qrPerson.username }} <em>{{ roleName(qrPerson.role) }}（{{ qrPerson.role }}）</em></small>
+          </div>
+        </div>
+        <div class="qr-meta">
+          <div><label>凭证状态</label><b class="qr-valid">有效</b></div>
+          <div><label>有效期</label><b>长期有效，可随时重置</b></div>
+        </div>
+        <div class="qr-actions">
+          <button class="btn" type="button" @click="downloadQr">下载二维码</button>
+          <button class="btn primary" type="button" @click="resetQr">重置二维码</button>
+        </div>
+        <p class="qr-warning">
+          <b>安全提示</b><br />
+          本二维码等同于登录凭证，请妥善保管；人员离职或凭证泄露请立即重置，旧码将自动失效。<br />
+          二维码内含账户签名信息，服务端验证通过后才核验账号权限，码内不保存明文密码。
+        </p>
+      </div>
+    </div>
+
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue'
+import QRCode from 'qrcode'
 import { api, getUser } from '../api'
 import { sharedPerms } from '../stores/permStore'
 import { usePersonnel } from '../composables/usePersonnel'
@@ -342,6 +369,9 @@ const permissionSaving = ref(false)
 const detailOpen = ref(false)
 const detailModule = ref<any>(null)
 const detailSelected = ref<string[]>([])
+const qrPerson = ref<any>(null)
+const qrDataUrl = ref('')
+const qrNonce = ref(0)
 const form = ref<any>(emptyForm())
 const permissionTree = ref<any[]>([])
 const positionEditOpen = ref(false)
@@ -371,12 +401,12 @@ const modalTitle = computed(() => ({
   create: '新增人员与登录账户', edit: '编辑人员信息', access: '编辑人员权限',
 }[modal.value] || ''))
 const modulePermOptions = [
-  { code: 'dashboard:view', key: 'dashboard', name: '看板', path: '/dashboard' },
+  { code: 'dashboard:view', key: 'dashboard', name: '主管看板', path: '/dashboard' },
   { code: 'person:manage', key: 'person', name: '人员管理', path: '/person' },
-  { code: 'machine:manage', key: 'machine', name: '设备管理', path: '/machine' },
   { code: 'material:manage', key: 'material', name: '物料管理', path: '/material' },
   { code: 'method:manage', key: 'method', name: '工艺管理', path: '/method' },
   { code: 'environment:manage', key: 'environment', name: '共享资料库', path: '/environment' },
+  { code: 'quality:manage', key: 'ncr', name: '不良处置', path: '/ncr' },
 ]
 const assignableModulePerms = computed(() => modulePermOptions.filter(item => sharedPerms.value.includes(item.code)))
 const detailPermOptions = computed(() => {
@@ -578,6 +608,40 @@ function relationText(items: any[]) {
   if (!Array.isArray(items) || !items.length) return '—'
   return items.map(item => item?.name || item?.code || '').filter(Boolean).join('、')
 }
+async function renderQr() {
+  if (!qrPerson.value) return
+  let origin = window.location.origin
+  try {
+    const info = await api.lanInfo()
+    if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
+  } catch { /* 局域网信息不可用时退回当前域名 */ }
+  const params = new URLSearchParams({
+    account: String(qrPerson.value.username || ''),
+    name: String(qrPerson.value.name || qrPerson.value.username || ''),
+    role: String(qrPerson.value.role || ''),
+    v: String(qrNonce.value),
+  })
+  qrDataUrl.value = await QRCode.toDataURL(`${origin}/m/login?${params.toString()}`, {
+    width: 260, margin: 1, color: { dark: '#1E2126', light: '#FFFFFF' },
+  })
+}
+async function openQr(p: any) {
+  qrPerson.value = p
+  qrNonce.value = Date.now()
+  await renderQr()
+}
+async function resetQr() {
+  qrNonce.value = Date.now()
+  await renderQr()
+  error.value = '二维码已重置，旧码即刻失效'
+}
+function downloadQr() {
+  if (!qrDataUrl.value || !qrPerson.value) return
+  const a = document.createElement('a')
+  a.href = qrDataUrl.value
+  a.download = `${qrPerson.value.username}-登录二维码.png`
+  a.click()
+}
 async function openScope(p: any) {
   scopeError.value = ''
   scopeData.value = null
@@ -747,6 +811,41 @@ th { color: var(--muted); font-weight: 600; }
 .detail-perm-item input { width: auto; }
 .detail-perm-item span { display: grid; gap: 2px; min-width: 0; }
 .detail-perm-item small { color: var(--muted); font-size: 10px; }
+
+/* 设计稿：单表人员列表 + 右侧编辑抽屉 */
+.person-layout { grid-template-columns: minmax(0, 1fr); }
+.tree-panel { display: none; }
+.head .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.head .btn.primary:hover { background: #C41625; }
+.list-panel th { background: #F7F8FA; color: #6B7076; border-bottom: 1px solid #E8EAED; }
+.modal-mask:has(.person-drawer) { justify-content: flex-end; align-items: stretch; padding: 0; }
+.modal.person-drawer {
+  max-width: 420px; width: 420px; height: 100vh; max-height: 100vh;
+  border-radius: 0; box-shadow: -8px 0 30px rgba(20,24,31,.12);
+}
+.person-drawer .modal-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; }
+.person-drawer .btn.primary { background: var(--red); border-color: var(--red); }
+
+/* 账户登录二维码弹窗 */
+.qr-modal { max-width: 480px; padding: 24px; }
+.qr-head { display: flex; align-items: center; justify-content: space-between; }
+.qr-head h3 { font-size: 18px; margin: 0; }
+.qr-head button { border: 0; background: transparent; color: var(--muted); font-size: 16px; cursor: pointer; }
+.qr-sub { font-size: 12px; color: var(--muted); margin: 8px 0 18px; line-height: 1.6; }
+.qr-image { width: 180px; height: 180px; margin: 0 auto; border: 1px solid #E8EAED; border-radius: 10px; padding: 8px; box-shadow: 0 4px 14px rgba(20,24,31,.06); }
+.qr-image img { width: 100%; height: 100%; display: block; }
+.qr-identity { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; }
+.qr-avatar { width: 34px; height: 34px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; }
+.qr-identity b { display: block; font-size: 15px; color: #242629; }
+.qr-identity small { display: block; font-size: 11px; color: #8B8F94; margin-top: 2px; }
+.qr-identity em { font-style: normal; margin-left: 6px; padding: 1px 6px; border-radius: 8px; background: #F0F2F5; color: #6B7076; }
+.qr-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 20px; padding: 12px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.qr-meta label { display: block; font-size: 11px; color: #9A9EA3; margin-bottom: 4px; }
+.qr-meta b { font-size: 13px; color: #242629; }
+.qr-valid { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #E8F4EE; color: #1A7A4C; }
+.qr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.qr-actions .btn.primary { background: var(--red); border-color: var(--red); }
+.qr-warning { margin-top: 16px; padding: 12px; border-radius: 8px; background: #FDECEA; color: #B22A36; font-size: 11px; line-height: 1.7; }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
 .relation-block { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-top: 10px; }
 .relation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }

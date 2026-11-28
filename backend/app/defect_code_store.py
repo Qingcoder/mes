@@ -90,9 +90,11 @@ def list_codes(keyword: str = "", product_code: str = "", station_code: str = ""
     q = _text(keyword).lower()
     result = []
     for row in rows:
-        if product_code and _text(row.get("productCode")).upper() != _text(product_code).upper():
+        row_product = _text(row.get("productCode")).upper()
+        row_station = _text(row.get("stationCode")).upper()
+        if product_code and row_product and row_product != _text(product_code).upper():
             continue
-        if station_code and _text(row.get("stationCode")).upper() != _text(station_code).upper():
+        if station_code and row_station and row_station != _text(station_code).upper():
             continue
         if repair_method and _method_code(row.get("repairMethod")) != _method_code(repair_method):
             continue

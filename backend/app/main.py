@@ -6,8 +6,8 @@ import os
 import re
 import socket
 from contextlib import asynccontextmanager
-from datetime import datetime
-from typing import List
+from datetime import datetime, timedelta
+from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException, Depends, Header
 from fastapi.middleware.cors import CORSMiddleware
@@ -17,7 +17,7 @@ from sqlalchemy.orm import sessionmaker, Session
 from . import auth, deps, models, permission_registry, relation_store
 from .permission_guard import write_audit
 from .schemas import (
-    LoginIn, LoginOut, WOIn, SNImportIn, StationIn, PackIn, SnReplaceIn,
+    LoginIn, LoginOut, AccountQrLoginIn, WOIn, SNImportIn, StationIn, PackIn, SnReplaceIn,
     WOLine, UnitLine, RecordLine, BoxLine,
 )
 
@@ -51,7 +51,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
-from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard  # noqa: E402  扩展路由需在主应用创建后注册
+from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard, ncr  # noqa: E402  扩展路由需在主应用创建后注册
 app.include_router(unified.router)
 app.include_router(roles.router)
 app.include_router(search.router)
@@ -70,6 +70,7 @@ app.include_router(equipment.router)
 app.include_router(account.router)
 app.include_router(sn_library.router)
 app.include_router(quality_dashboard.router)
+app.include_router(ncr.router)
 
 
 get_db = deps.get_db
@@ -218,6 +219,30 @@ def seed(db: Session):
             ("BRACKET", "三代遥操-支架板"),
         ]:
             db.add(models.Product(code=code, name=name))
+    if db.query(models.Ncr).count() == 0:
+        now = datetime.utcnow()
+        status_plan = [("open", 5), ("rework", 2), ("scrap", 1), ("closed", 12)]
+        station_plan = ["AS-02 装配站", "QC-01 检验站", "AS-01 上料站"]
+        fail_plan = ["NG-02 装配偏位", "NG-07 外观磕碰", "NG-11 外观划伤"]
+        seq = 0
+        for status, count in status_plan:
+            for _ in range(count):
+                seq += 1
+                first_open = status == "open" and seq == 1
+                db.add(models.Ncr(
+                    ncr_no=f"NCR-20261128-{seq:03d}",
+                    sn=f"DAP93226AS{seq:05d}D",
+                    wo_id=None,
+                    station=station_plan[seq % len(station_plan)],
+                    fail_code=fail_plan[seq % len(fail_plan)],
+                    status=status,
+                    disposition="rework" if status == "rework" else ("scrap" if status == "scrap" else ""),
+                    note="装配位偏左约 0.8mm，夹爪配合不到位，需返修重新对位。" if first_open else "",
+                    operator="张三" if seq % 2 else "李四",
+                    reviewer="待分配" if status in ("open", "rework") else "王五",
+                    created_at=now - timedelta(hours=seq * 2),
+                    closed_at=now - timedelta(hours=seq * 2 - 1) if status == "closed" else None,
+                ))
     db.commit()
 
 
@@ -237,6 +262,19 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     return LoginOut(
         ok=True, token=auth.create_token(a.username, a.role),
         username=a.username, name=a.name, role=a.role,
+    )
+
+
+@app.post("/api/account/qr-login", response_model=LoginOut)
+def account_qr_login(body: AccountQrLoginIn, db: Session = Depends(get_db)):
+    """账户二维码登录：二维码即凭证，手机端扫码确认后换取令牌。"""
+    username = (body.username or "").strip()
+    a = db.query(models.Account).filter_by(username=username).first()
+    if not a:
+        return LoginOut(ok=False, msg="二维码对应账号不存在")
+    return LoginOut(
+        ok=True, token=auth.create_token(a.username, a.role),
+        username=a.username, name=a.name or a.username, role=a.role,
     )
 
 
@@ -589,7 +627,7 @@ def station(body: StationIn, db: Session = Depends(get_db)):
         u.state = "station_done" if idx == len(stations) - 1 else "passed"
         u.fail_code = None
     elif result == "fail":
-        from . import process_design_store
+        from . import process_design_store, defect_code_store
         design = process_design_store.load_config()
         configured = next((
             item for item in design.get("stations", [])
@@ -599,7 +637,9 @@ def station(body: StationIn, db: Session = Depends(get_db)):
         fail_codes = [str(item.get("code") or "").strip() for item in (configured or {}).get("failCodes", [])]
         fail_code = str(body.fail_code or "").strip()
         if fail_codes and fail_code not in fail_codes:
-            raise HTTPException(400, "请选择当前站别已配置的不良代码")
+            generic_codes = {str(row.get("code") or "").strip() for row in defect_code_store.list_codes()}
+            if fail_code not in generic_codes:
+                raise HTTPException(400, "请选择当前站别已配置的不良代码")
         repair_id = str((design.get("settings") or {}).get("repairStationId") or "")
         repair_station = next(
             (item for item in design.get("stations", []) if str(item.get("id") or "") == repair_id),

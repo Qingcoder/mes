@@ -3,11 +3,9 @@
     <div class="grid g2">
       <div class="card">
         <h2>新建工单</h2>
-        <p class="sub">可勾选多条流程组合成一条过站序列；计划数按实际导入 SN 自动计算，装箱按包装工站实际数量完成。</p>
         <div class="field">
           <label>工单号（自动生成）</label>
-          <input v-model="form.wo_no" class="mono" readonly placeholder="填写产品和流程后自动生成" />
-          <p class="mini">{{ woNoLoading ? '正在生成工单号…' : '按日期和当天流水自动编号，提交时以后端结果为准。' }}</p>
+          <input v-model="form.wo_no" class="mono" readonly placeholder="按日期编号当天流水自动编号" />
         </div>
         <div class="field"><label>产品</label>
           <div class="row">
@@ -20,19 +18,41 @@
         </div>
         <div class="field"><label>批次</label><input v-model="form.batch" placeholder="第一批" /></div>
         <div class="field">
-          <WoFlowCombo
-            v-model="selectedFlowKeys"
-            v-model:stations="selectedStations"
-            v-model:flows="selectedFlows"
-            :options="flowOptions"
-          />
+          <label>过站流程/站点序列</label>
+          <div class="station-checks">
+            <label
+              v-for="s in allStations"
+              :key="s"
+              class="station-check"
+              :class="{ active: selectedStations.includes(s) }"
+            >
+              <input
+                type="checkbox"
+                :checked="selectedStations.includes(s)"
+                @change="toggleStation(s, ($event.target as HTMLInputElement).checked)"
+              />
+              <span>{{ stationLabel(s) }}</span>
+            </label>
+            <div v-if="!allStations.length" class="mini">暂无可用站点，请先在流程配置中关联站点。</div>
+          </div>
         </div>
-        <div class="field"><label>产出地点</label><select v-model="form.location"><option>戴盟公司</option><option>联想智造</option></select></div>
+        <div class="field"><label>产品地点</label><select v-model="form.location"><option>戴盟公司</option><option>联想智造</option></select></div>
         <div class="grid2">
-          <div class="field"><label>关联设备</label><select v-model="form.relatedEquipment" multiple><option v-for="item in relationOptions.equipment" :key="'e-' + item.code" :value="item.code">{{ item.code }} · {{ item.name }}</option></select></div>
-          <div class="field"><label>关联人员</label><select v-model="form.relatedPersons" multiple><option v-for="item in relationOptions.persons" :key="'u-' + item.code" :value="item.code">{{ item.code }} · {{ item.name }}</option></select></div>
+          <div class="field">
+            <label>关联设备</label>
+            <select :value="form.relatedEquipment[0] || ''" @change="setRelated('equipment', ($event.target as HTMLSelectElement).value)">
+              <option value="">请选择</option>
+              <option v-for="item in relationOptions.equipment" :key="'e-' + item.code" :value="item.code">{{ item.name }}</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>关联人员</label>
+            <select :value="form.relatedPersons[0] || ''" @change="setRelated('persons', ($event.target as HTMLSelectElement).value)">
+              <option value="">请选择</option>
+              <option v-for="item in relationOptions.persons" :key="'u-' + item.code" :value="item.code">{{ item.name }}</option>
+            </select>
+          </div>
         </div>
-        <p class="mini">工单的产品、流程和上面的关联对象会自动同步到工艺、设备、人员对应记录。</p>
         <button class="btn primary" @click="create">建单</button>
       </div>
 
@@ -49,7 +69,11 @@
           <button class="btn primary" :disabled="!importWO || !singleSn.trim()" @click="importSingle">导入单条</button>
         </div>
         <div v-else>
-          <div class="field"><label>SN 清单（每行一个，或逗号分隔）</label><textarea v-model="snText" rows="7" class="mono" placeholder="DAP93226AS00019D&#10;DAP93226AS000294"></textarea></div>
+          <div class="field">
+            <label>SN 清单（每行一个，或逗号分隔）</label>
+            <textarea v-model="snText" rows="7" class="mono" placeholder="DAP93226AS00019D&#10;DAP93226AS000294"></textarea>
+            <p class="sn-counter">{{ snCount }} / 1000</p>
+          </div>
           <div class="toolbar">
             <button class="btn" @click="downloadSnTemplate">下载导入模板</button>
             <label class="btn file-btn">选择表格文件<input type="file" accept=".xlsx,.xls,.csv,.txt" @change="onSnFile" /></label>
@@ -67,7 +91,7 @@
       <h2>工单列表</h2>
       <div class="field" style="max-width:320px"><input v-model="productFilter" placeholder="按工单号 / 产品筛选" /></div>
       <div class="table-scroll">
-      <table>
+      <table class="wo-table">
         <thead><tr><th>工单号</th><th>产品</th><th>批次</th><th>SN 数</th><th>站点序列</th><th>配比</th><th>状态</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="w in filteredWos" :key="w.id">
@@ -78,7 +102,7 @@
               <div v-if="(w.flows || []).length > 1" class="mini">组合 {{ w.flows.length }} 条流程</div>
             </td>
             <td>{{ w.pack_qty }}</td>
-            <td><span :class="['tag', w.status]">{{ w.status }}</span></td>
+            <td><span :class="['tag', 'wo-tag-' + w.status]">{{ statusLabel(w.status) }}</span></td>
             <td><button class="btn" @click="viewWO(w.id)">查看 SN</button></td>
           </tr>
           <tr v-if="!wos.length"><td colspan="8" style="text-align:center;color:var(--muted)">暂无工单</td></tr>
@@ -109,7 +133,6 @@
 import { computed, reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { api } from '../api'
-import WoFlowCombo from '../components/WoFlowCombo.vue'
 import type { FlowOption, WoFlowSelection } from '../types/flow'
 import { dedupe, downloadSnTemplate, normalizeSns, parseSnFile, validateSns } from '../utils/import'
 
@@ -176,6 +199,44 @@ const flowOptions = computed<FlowOption[]>(() => {
     return true
   })
 })
+const allStations = computed<string[]>(() => {
+  const seen = new Set<string>()
+  const list: string[] = []
+  flowOptions.value.forEach(flow => flow.stations.forEach(station => {
+    const code = String(station || '').trim()
+    if (!code || seen.has(code)) return
+    seen.add(code)
+    list.push(code)
+  }))
+  return list
+})
+function stationLabel(code: string) {
+  const hit = flowOptions.value.find(flow => flow.stations.includes(code))
+  const idx = hit?.stations.indexOf(code) ?? -1
+  const name = hit?.name && hit.name !== code ? hit.name : ''
+  return name && idx === 0 ? `${code} ${name}` : code
+}
+function toggleStation(code: string, checked: boolean) {
+  const next = checked
+    ? [...selectedStations.value, code]
+    : selectedStations.value.filter(item => item !== code)
+  selectedStations.value = allStations.value.filter(item => next.includes(item))
+  selectedFlows.value = selectedStations.value.length
+    ? [{ key: 'manual', name: '手动站点序列', stations: [...selectedStations.value] }]
+    : []
+  selectedFlowKeys.value = []
+}
+const snCount = computed(() => normalizeSns(snText.value).length)
+function statusLabel(status: string) {
+  const map: Record<string, string> = {
+    draft: '草稿', issued: '已下发', running: '生产中', finished: '已完工', closed: '已关闭',
+  }
+  return map[status] || status || '—'
+}
+function setRelated(kind: 'equipment' | 'persons', value: string) {
+  const key = kind === 'equipment' ? 'relatedEquipment' : 'relatedPersons'
+  form.value[key] = value ? [value] : []
+}
 const woNoReady = computed(() => !!form.value.product && selectedStations.value.length > 0)
 
 async function refreshWoNo() {
@@ -251,6 +312,7 @@ async function load() {
   if (profileProducts.value.length && !form.value.productCode) form.value.productCode = profileProducts.value[0].code
   syncProductName()
   wos.value = await api.listWO()
+  if (!importWO.value && wos.value.length) importWO.value = wos.value[0].id
   try {
     const data: any = await api.relationOptions()
     relationOptions.equipment = data.equipment || []
@@ -273,7 +335,7 @@ onMounted(async () => {
 })
 
 async function create() {
-  if (!selectedStations.value.length) { notify('请至少勾选一条流程', false); return }
+  if (!selectedStations.value.length) { notify('请至少勾选一个站点', false); return }
   try {
     const created: any = await api.createWO({
       ...form.value,
@@ -332,12 +394,29 @@ async function rework(u: any) {
 </script>
 
 <style scoped>
-.import-tabs { display: flex; gap: 6px; border-bottom: 1px solid var(--line); margin-bottom: 14px }
-.import-tabs button { border: 0; background: transparent; padding: 7px 14px; cursor: pointer; color: var(--muted); font-size: 14px }
-.import-tabs button.active { color: var(--red); border-bottom: 2px solid var(--red); font-weight: 600 }
-.file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.btn.primary:hover:not(:disabled) { background: #C41625; border-color: #C41625; }
+.grid2 select { height: 38px; }
+.station-checks { display: flex; flex-wrap: wrap; gap: 8px 12px; }
+.station-check {
+  display: inline-flex; align-items: center; gap: 6px;
+  border: 1px solid #E3E5E8; border-radius: 6px; padding: 6px 10px;
+  font-size: 13px; color: #4A4E52; cursor: pointer;
+}
+.station-check.active { border-color: var(--red); background: #FDECEA; color: var(--red); }
+.station-check input { width: 14px; height: 14px; accent-color: var(--red); }
+
+.import-tabs { display: flex; gap: 0; border: 1px solid #E3E5E8; border-radius: 8px; padding: 3px; background: #F6F7F9; margin-bottom: 14px; }
+.import-tabs button { flex: 1; border: 0; background: transparent; padding: 7px 12px; cursor: pointer; color: var(--muted); font-size: 13px; border-radius: 6px; }
+.import-tabs button.active { color: #fff; background: var(--red); font-weight: 600; }
+.file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
 .file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100% }
-.flow-preview { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
-.flow-preview span { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--tech-blue-line); background: var(--tech-blue-soft); color: var(--tech-blue); border-radius: 999px; padding: 4px 9px; font-size: 12px; }
-.flow-preview b { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 50%; background: var(--tech-blue); color: var(--white); font-size: 10px; }
+.sn-counter { text-align: right; font-size: 11px; color: var(--muted); margin: 4px 0 0; }
+
+.wo-table th { background: #F7F8FA; color: #6B7076; border-bottom: 1px solid #E8EAED; font-weight: 600; }
+.wo-table td { border-bottom: 1px solid #F0F1F3; }
+.tag.wo-tag-running { background: #E8F4EE; color: #1A7A4C; }
+.tag.wo-tag-issued { background: #FFF3E2; color: #C77700; }
+.tag.wo-tag-finished { background: #F0F2F5; color: #6B7076; }
+.tag.wo-tag-draft, .tag.wo-tag-closed { background: #F0F2F5; color: #8B8F94; }
 </style>

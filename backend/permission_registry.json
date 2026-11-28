@@ -18,6 +18,7 @@
     { "code": "machine:manage", "name": "设备管理", "module": "模块" },
     { "code": "material:manage", "name": "物料管理", "module": "模块" },
     { "code": "method:manage", "name": "工艺管理", "module": "模块" },
-    { "code": "environment:manage", "name": "环境配置", "module": "模块" }
+    { "code": "environment:manage", "name": "环境配置", "module": "模块" },
+    { "code": "quality:manage", "name": "不良处置", "module": "质量" }
   ]
 }

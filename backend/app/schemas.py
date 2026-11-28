@@ -179,6 +179,10 @@ class ProfileIn(BaseModel):
 
 
 # ---- V1.2 MES 扩展 ----
+class AccountQrLoginIn(BaseModel):
+    username: str
+
+
 class NcrIn(BaseModel):
     sn: str
     note: Optional[str] = None

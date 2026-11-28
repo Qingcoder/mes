@@ -11,7 +11,7 @@ export interface FixedModule {
 export const FIXED_MODULES: FixedModule[] = [
   {
     key: 'dashboard',
-    label: '看板',
+    label: '首页看板',
     route: '/dashboard',
     icon: 'dashboard',
     permission: 'dashboard:view',
@@ -56,7 +56,7 @@ export const FIXED_MODULES: FixedModule[] = [
   },
   {
     key: 'environment',
-    label: '共享资料库',
+    label: '系统设置',
     route: '/environment',
     icon: 'environment',
     permission: 'environment:manage',

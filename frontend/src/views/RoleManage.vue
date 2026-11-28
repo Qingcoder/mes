@@ -6,8 +6,9 @@
           <h2>角色管理</h2>
           <p class="sub">查看角色与模块权限组合，重新编辑角色名称、描述和权限；角色编码由系统生成，不可修改。</p>
         </div>
-        <button class="btn" type="button" @click="openDeleteLog">删除记录</button>
-        <router-link class="btn" to="/person">返回人员管理</router-link>
+        <router-link class="btn" to="/person">‹ 返回人员管理</router-link>
+        <button class="btn sm danger temporarily-hidden" type="button" @click="openDeleteLog">删除记录</button>
+        <button class="btn primary" type="button" @click="openCreate">新增角色</button>
       </div>
       <div class="toolbar">
         <input class="temporarily-hidden" v-model="keyword" placeholder="搜索角色编码 / 名称" @keyup.enter="load" />
@@ -21,8 +22,8 @@
         <table class="role-table">
           <thead>
             <tr>
-              <th>角色</th><th>类型</th><th>权限摘要</th><th>成员与范围</th>
-              <th>创建人</th><th>账户类别</th><th>权限</th><th style="text-align:right">操作</th>
+              <th>角色</th><th>类型</th><th>权限摘要</th><th>成员</th>
+              <th>权限点数</th><th style="text-align:right">操作</th>
             </tr>
           </thead>
           <tbody>
@@ -51,11 +52,6 @@
                   <span>全部工单 · 含所有生产地点</span>
                 </div>
               </td>
-              <td class="mini">{{ r.created_by || '—' }}</td>
-              <td>
-                <span class="role-chip tone-blue">{{ accountTypeLabel(r) }}</span>
-                <div class="mini">{{ (r.accounts || []).length ? `${r.accounts.length} 个已分配账号` : '暂无分配账号' }}</div>
-              </td>
               <td>
                 <div class="perm-count">
                   <b>{{ r.permissions.length }}</b>
@@ -73,7 +69,7 @@
                 </template>
               </td>
             </tr>
-            <tr v-if="!roles.length"><td colspan="8" class="empty">暂无角色</td></tr>
+            <tr v-if="!roles.length"><td colspan="6" class="empty">暂无角色</td></tr>
           </tbody>
         </table>
       </div>
@@ -151,7 +147,7 @@
     </div>
 
     <div v-if="modal === 'view'" class="modal-mask" @click.self="modal = ''">
-      <div class="modal wide">
+      <div class="modal wide role-drawer">
         <h3>查看角色 · {{ current?.name }}（{{ current?.code }}）</h3>
         <div class="kv">
           <div>头像：<b>{{ current?.avatar || current?.name?.slice(0, 1) }}</b></div>
@@ -198,7 +194,7 @@
     </div>
 
     <div v-if="modal === 'edit'" class="modal-mask" @click.self="modal = ''">
-      <div class="modal">
+      <div class="modal role-drawer">
         <h3>编辑角色</h3>
         <div class="field"><label>角色编码（不可编辑）</label><input v-model="form.code" disabled /><div class="mini">角色编码由系统按组合规则生成，修改名称或权限不会影响编码。</div></div>
         <div class="field"><label>角色名称</label><input v-model="form.name" placeholder="如：产线班长" /></div>
@@ -215,8 +211,8 @@
     </div>
 
     <div v-if="modal === 'perm'" class="modal-mask" @click.self="modal = ''">
-      <div class="modal wide">
-        <h3>权限分配 · {{ current?.name }}（{{ current?.code }}）</h3>
+      <div class="modal perm-drawer">
+        <h3>权限配置 · {{ current?.name }}</h3>
         <p class="sub">仅显示当前账号可下放的模块父权限；子权限由各模块内部管理。未勾选的权限将被移除。</p>
         <div v-for="(items, module) in groupedPerms" :key="module" class="perm-group">
           <b>{{ module }}</b>
@@ -229,7 +225,7 @@
     </div>
 
     <div v-if="modal === 'roleAccounts'" class="modal-mask" @click.self="modal = ''">
-      <div class="modal">
+      <div class="modal role-drawer">
         <h3>已分配人员账号 · {{ roleAccountsFor?.name }}</h3>
         <p class="sub">这些账号属于人员，不属于角色；通过人员管理分配角色后在此反查。角色编码 {{ roleAccountsFor?.code }} · 共 {{ roleAccountRows.length }} 个账号</p>
         <table>
@@ -562,6 +558,28 @@ th, td { font-size: 13px }
 .kv { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px 18px; font-size: 13px; margin-bottom: 14px }
 .kv > div { padding: 6px 0; border-bottom: 1px solid var(--line) }
 .modal h4 { font-size: 14px; margin: 14px 0 8px }
+
+/* 设计稿：浅色表头 + 右侧权限抽屉 */
+.role-table th { background: #F7F8FA; color: #6B7076; border-bottom: 1px solid #E8EAED; }
+.role-head .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
+.role-head .btn.primary:hover { background: #C41625; }
+.role-actions .btn.danger { background: var(--red); border-color: var(--red); color: #fff; }
+.modal-mask:has(.perm-drawer), .modal-mask:has(.role-drawer) { justify-content: flex-end; align-items: stretch; }
+.modal.perm-drawer, .modal.role-drawer {
+  width: 380px; max-width: 92vw; height: 100vh; max-height: 100vh;
+  border-radius: 0; padding: 22px 20px; box-shadow: -8px 0 30px rgba(20,24,31,.12);
+}
+.perm-drawer h3 { font-size: 17px; margin-bottom: 6px; }
+.perm-drawer .sub { font-size: 12px; color: var(--muted); margin-bottom: 14px; }
+.perm-drawer .perm-group { border: 0; border-bottom: 1px solid var(--line); border-radius: 0; padding: 10px 0; margin: 0; }
+.perm-drawer .perm-group > b { display: block; font-size: 13px; color: #242629; margin-bottom: 6px; }
+.perm-drawer .perm-item { display: flex; width: 100%; margin: 0; padding: 5px 0; font-size: 13px; color: #4A4E52; }
+.perm-drawer .perm-item input { accent-color: var(--red); }
+.perm-drawer .modal-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; }
+.perm-drawer .btn.primary, .role-drawer .btn.primary { background: var(--red); border-color: var(--red); }
+.role-drawer h3 { font-size: 17px; margin-bottom: 12px; }
+.role-drawer .modal-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; }
+.role-drawer .field input, .role-drawer .field textarea, .role-drawer .field select { border: 1px solid #DDE0E4; border-radius: 6px; }
 .combo-table { border: 1px solid var(--line); border-radius: 6px; overflow: hidden }
 .combo-row { display: grid; gap: 3px; padding: 8px 10px; border-bottom: 1px solid var(--line); font-size: 12px }
 .combo-row:last-child { border-bottom: 0 }

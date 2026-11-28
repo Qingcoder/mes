@@ -20,6 +20,10 @@ import MethodDesign from '../views/MethodDesign.vue'
 import ProductInfo from '../views/ProductInfo.vue'
 import SnLibrary from '../views/SnLibrary.vue'
 import QualityDashboard from '../views/QualityDashboard.vue'
+import Ncr from '../views/Ncr.vue'
+import MobileLogin from '../views/MobileLogin.vue'
+import MobileStationSelect from '../views/MobileStationSelect.vue'
+import MobileStation from '../views/MobileStation.vue'
 
 export interface StationRouteConfig {
   flowStations: string[]
@@ -69,8 +73,8 @@ export interface NavGroupConfig {
 
 // 导航分组（唯一数据源）：现场作业 → 生产主管 → 配置中心
 export const NAV_GROUPS: NavGroupConfig[] = [
-  { key: 'ops', label: '现场作业', order: 1 },
-  { key: 'supervisor', label: '生产主管', order: 2 },
+  { key: 'supervisor', label: '生产主管', order: 1 },
+  { key: 'ops', label: '现场作业', order: 2 },
   { key: 'config', label: '配置中心', order: 3, collapsed: true, requirePermPrefix: 'system:' },
 ]
 
@@ -98,19 +102,23 @@ export const APP_ROUTES: AppRouteConfig[] = [
   { path: '/product-info', name: 'productInfo', component: ProductInfo, label: '产品资料', icon: 'material', permission: 'wo:view', menu: true, group: 'config', parent: '/material', order: 11, view: 'shared', backup: true },
   { path: '/sn-library', name: 'snLibrary', component: SnLibrary, label: 'SN 库', icon: 'sn', permission: 'wo:view', menu: true, group: 'config', parent: '/material', order: 12, view: 'shared', backup: true },
   { path: '/login', name: 'login', component: Login, public: true },
+  { path: '/m/login', name: 'mobileLogin', component: MobileLogin, public: true, menu: false, focus: true },
+  { path: '/m/stations', name: 'mobileStations', component: MobileStationSelect, permission: 'station:op', menu: false, focus: true, view: 'shared' },
+  { path: '/m/station/:code', name: 'mobileStation', component: MobileStation, permission: 'station:op', menu: false, focus: true, view: 'shared' },
   { path: '/method/station/:code', name: 'methodStation', component: StationDetail, permission: 'method:manage', menu: false },
   { path: '/scan-approve', name: 'scanApprove', component: ScanApprove, public: true },
   { path: '/wo', name: 'wo', component: WO, label: '工单管理', icon: 'wo', permission: 'wo:view', menu: true, group: 'supervisor', order: 10, view: 'shared', backup: true },
-  { path: '/station', name: 'station', component: Station, label: '站点作业', icon: 'station', permission: 'station:op', menu: true, group: 'ops', order: 30, station: STATION_ROUTE_CONFIG, focus: true, view: 'shared', backup: true },
+  { path: '/station', name: 'station', component: Station, label: '过站作业', icon: 'station', permission: 'station:op', menu: true, group: 'ops', order: 30, station: STATION_ROUTE_CONFIG, focus: true, view: 'shared', backup: true },
   { path: '/sn-detail', name: 'snDetail', component: SnDetail, label: 'SN 详情', permission: 'station:op', menu: false, group: 'ops', focus: true, view: 'shared', backup: true },
   { path: '/access-control', name: 'accessControl', component: AccessManage, label: '站点流程权限', icon: 'access', permission: 'system:access:manage', menu: true, group: 'config', parent: '/method', order: 21, view: 'shared', backup: true },
   { path: '/site-manage', name: 'siteManage', component: SiteManage, label: '自定义站点', icon: 'site', permission: 'system:access:manage', menu: true, group: 'config', parent: '/method', order: 20, view: 'shared', backup: true },
-  { path: '/pack', name: 'pack', component: Pack, label: '包装管理', icon: 'pack', permission: 'pack:op', menu: true, group: 'ops', order: 31, view: 'shared', backup: true },
-  { path: '/query', name: 'query', component: Query, label: '数据追溯', icon: 'query', permission: 'query:view', menu: true, group: 'ops', order: 32, view: 'shared', backup: true },
-  { path: '/roles', name: 'roles', component: RoleManage, label: '权限管理', icon: 'role', permission: 'system:role:manage', menu: true, group: 'config', order: 40, view: 'shared', backup: true },
+  { path: '/pack', name: 'pack', component: Pack, label: '包装出库', icon: 'pack', permission: 'pack:op', menu: true, group: 'ops', order: 31, view: 'shared', backup: true },
+  { path: '/ncr', name: 'ncr', component: Ncr, label: '质量处置', icon: 'alert', permission: 'quality:manage', menu: true, group: 'ops', order: 32, view: 'shared', backup: true },
+  { path: '/query', name: 'query', component: Query, label: '数据查询', icon: 'query', permission: 'query:view', menu: true, group: 'ops', order: 33, view: 'shared', backup: true },
+  { path: '/roles', name: 'roles', component: RoleManage, label: '角色权限', icon: 'role', permission: 'system:role:manage', menu: true, group: 'config', order: 40, view: 'shared', backup: true },
   { path: fixedDashboard.route, name: fixedDashboard.key, component: QualityDashboard, label: fixedDashboard.label, icon: fixedDashboard.icon || '•', permission: fixedDashboard.permission, menu: true, group: 'supervisor', order: 1, view: 'shared', backup: true, fixed: true, hideIcon: !fixedDashboard.icon, description: fixedDashboard.description },
   { path: fixedPerson.route, name: fixedPerson.key, component: PersonManage, label: fixedPerson.label, icon: fixedPerson.icon || '•', permission: fixedPerson.permission, menu: true, group: 'config', order: 2, view: 'shared', backup: true, fixed: true, hideIcon: !fixedPerson.icon, description: fixedPerson.description },
-  { path: fixedMachine.route, name: fixedMachine.key, component: DomainModuleView, label: fixedMachine.label, icon: fixedMachine.icon || '•', permission: fixedMachine.permission, menu: true, group: 'config', order: 3, view: 'shared', backup: true, fixed: true, hideIcon: !fixedMachine.icon, description: fixedMachine.description },
+  { path: fixedMachine.route, name: fixedMachine.key, component: DomainModuleView, label: fixedMachine.label, icon: fixedMachine.icon || '•', permission: fixedMachine.permission, menu: false, group: 'config', order: 3, view: 'shared', backup: false, fixed: true, hideIcon: !fixedMachine.icon, description: fixedMachine.description },
   { path: fixedMaterial.route, name: fixedMaterial.key, component: DomainModuleView, label: fixedMaterial.label, icon: fixedMaterial.icon || '•', permission: fixedMaterial.permission, menu: true, group: 'config', order: 4, view: 'shared', backup: true, fixed: true, hideIcon: !fixedMaterial.icon, description: fixedMaterial.description },
   { path: fixedMethod.route, name: fixedMethod.key, component: MethodDesign, label: fixedMethod.label, icon: fixedMethod.icon || '•', permission: fixedMethod.permission, menu: true, group: 'config', order: 5, view: 'shared', backup: true, fixed: true, hideIcon: !fixedMethod.icon, description: fixedMethod.description },
   { path: fixedEnvironment.route, name: fixedEnvironment.key, component: DomainModuleView, label: fixedEnvironment.label, icon: fixedEnvironment.icon || '•', permission: fixedEnvironment.permission, menu: true, group: 'config', order: 6, view: 'shared', backup: true, fixed: true, hideIcon: !fixedEnvironment.icon, description: fixedEnvironment.description },

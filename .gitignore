@@ -25,6 +25,7 @@ frontend/build.log.err
 
 # ---- 工具与临时产物 ----
 .playwright-cli/
+.tmp-*
 *.log
 *.log.err
 *.pid

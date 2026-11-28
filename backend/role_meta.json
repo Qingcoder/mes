@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-27T04:28:29.694107Z",
+  "updatedAt": "2026-11-28T12:34:29.550450Z",
   "items": {
     "role_004": {
       "avatar": "C",
@@ -445,6 +445,18 @@
       "accountType": "生产管理",
       "updatedBy": "admin",
       "updatedAt": "2026-11-27T04:20:53.141577Z"
+    },
+    "role_001": {
+      "avatar": "操",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-28T11:42:46.549705Z",
+      "accountType": "现场作业"
+    },
+    "role_002": {
+      "avatar": "一",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-28T12:34:29.550447Z",
+      "accountType": "其他"
     }
   }
 }
