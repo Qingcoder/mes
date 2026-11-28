@@ -122,8 +122,7 @@ function downloadText(content: string, filename: string) {
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url)
 }
 function generateSamples() {
-  const product = fullProducts.value.find(p => p.code === productCode.value)
-  const prefix = String(product?.snRule?.leftPrefix || product?.code || 'DAP').toUpperCase().slice(0, 4)
+  const prefix = 'DAP'
   const rest = Math.max(4, 16 - prefix.length)
   const now = Date.now()
   snText.value = Array.from({ length: 8 }, (_, i) => {

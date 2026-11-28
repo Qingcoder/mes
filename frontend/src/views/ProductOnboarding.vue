@@ -26,14 +26,6 @@
           <div><label>产品描述</label><textarea v-model="form.description" rows="3" placeholder="型号 / 规格简述，选填"></textarea></div>
         </div>
 
-        <h2>SN 规则</h2>
-        <div class="form-grid three">
-          <div><label>SN 长度</label><select v-model.number="form.snRule.length"><option :value="16">16</option><option :value="20">20</option></select></div>
-          <div><label>左件前缀</label><input v-model="form.snRule.leftPrefix" placeholder="如：Z" /></div>
-          <div><label>右件前缀</label><input v-model="form.snRule.rightPrefix" placeholder="如：Y" /></div>
-        </div>
-        <p class="hint">按前缀校验扫码序列号并建议型号；前缀冲突时人工确认。</p>
-
         <h2>工艺路线</h2>
         <div class="route-row">
           <select v-model="templateKey">
@@ -132,7 +124,9 @@ async function createProduct() {
 async function save() {
   saving.value = true; msg.value = ''
   try {
-    const payload = { ...form, relatedEquipment: related.equipment, relatedPersons: related.persons, failCodes: related.failCodes }
+    const { snRule, ...base } = form
+    void snRule
+    const payload = { ...base, relatedEquipment: related.equipment, relatedPersons: related.persons, failCodes: related.failCodes }
     if (currentCode.value) await api.updateProductProfile(currentCode.value, payload)
     else await api.createProductProfile(payload)
     ok.value = true; msg.value = '产品接入配置已保存'

@@ -79,11 +79,7 @@ def _product_name(product_code: str) -> str:
 
 
 def _suggest_product(sn: str) -> str:
-    for row in product_profiles_store.list_profiles():
-        rule = row.get("snRule") or {}
-        prefixes = [str(rule.get("leftPrefix") or ""), str(rule.get("rightPrefix") or "")]
-        if any(prefix and sn.startswith(prefix) for prefix in prefixes):
-            return str(row.get("code") or "")
+    """SN 前缀规则暂不启用，型号统一由现场选择。"""
     return ""
 
 
