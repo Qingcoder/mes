@@ -119,10 +119,14 @@ function select(code: string) {
   msg.value = ''
 }
 async function createProduct() {
-  form.code = ''; form.name = ''; form.family = ''; form.description = ''
+  form.name = ''; form.family = ''; form.description = ''
   form.snRule = { length: 16, leftPrefix: '', rightPrefix: '', sideBy: '' }
   currentCode.value = ''
-  msg.value = '请填写新产品信息后保存'
+  try {
+    const next: any = await api.nextProductCode()
+    form.code = next.code || 'P0001'
+    msg.value = `已生成产品编码 ${form.code}，填写名称后保存`
+  } catch { form.code = 'P0001'; msg.value = '请填写新产品信息后保存' }
   ok.value = true
 }
 async function save() {

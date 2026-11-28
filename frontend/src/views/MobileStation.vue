@@ -37,7 +37,10 @@
         <p class="m-notice">未建档新件，请核对型号与批次后建档</p>
         <h2>新件建档</h2>
         <label>序列号</label>
-        <input class="m-readonly" :value="sn" readonly />
+        <div class="m-new-row">
+          <input class="m-readonly" :value="sn" readonly />
+          <button type="button" @click="generateSn('main')">↻</button>
+        </div>
         <label>产品型号</label>
         <select v-model="createProduct">
           <option v-for="p in products" :key="p.code" :value="p.code">{{ p.name }}</option>
@@ -116,6 +119,7 @@
         <label>新序列号</label>
         <div class="m-new-row">
           <input v-model="replaceNewSn" placeholder="16 位序列号" />
+          <button type="button" @click="generateSn('replace')">↻</button>
           <button type="button" @click="scanTarget = 'replace'; scanner?.open()">⌗</button>
         </div>
         <label>替换原因</label>
@@ -200,6 +204,13 @@ const currentIndex = computed(() => Math.max(0, flow.value.findIndex(item => ite
 function shortTime(value?: string) {
   if (!value) return '—'
   return value.slice(5, 16).replace('T', ' ')
+}
+function generateSn(target: 'main' | 'replace') {
+  const prefix = 'DAP'
+  const tail = String(Date.now()).slice(-13)
+  const code = (prefix + tail).slice(0, 16).toUpperCase()
+  if (target === 'replace') replaceNewSn.value = code
+  else sn.value = code
 }
 function clearBranch() {
   branch.value = ''; current.value = null; errorMsg.value = ''; successMsg.value = ''

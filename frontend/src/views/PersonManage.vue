@@ -116,7 +116,7 @@
                 autocomplete="off"
                 autocapitalize="none"
                 spellcheck="false"
-                placeholder="请自行输入登录用户名"
+                placeholder="留空自动生成登录账号"
                 :disabled="modal === 'edit'"
               />
             </div>
@@ -137,13 +137,13 @@
                 name="person_new_password"
                 type="password"
                 autocomplete="new-password"
-                :placeholder="modal === 'create' ? '请自行输入初始密码，至少 6 位' : '留空不修改；填写则重置密码'"
+                :placeholder="modal === 'create' ? '留空自动生成初始密码' : '留空不修改；填写则重置密码'"
               />
             </div>
           </div>
           <div class="account-clear-row">
             <button class="link" type="button" @click="clearAccountFields">清空账号与密码</button>
-            <span>账号与密码仅由当前填写人输入，不提供默认值。</span>
+            <span>账号与密码留空时由系统自动生成合理编码。</span>
           </div>
           <div class="grid2">
             <div class="field"><label>岗位</label><input v-model="form.position" /></div>
@@ -364,6 +364,12 @@
       </div>
     </div>
 
+    <div v-if="generatedCredentials" class="credential-toast">
+      <b>已自动生成登录信息</b>
+      <span>账号：{{ generatedCredentials.username }}</span>
+      <span>初始密码：{{ generatedCredentials.password }}</span>
+      <button type="button" @click="generatedCredentials = null">知道了</button>
+    </div>
   </div>
 </template>
 
@@ -393,6 +399,7 @@ const parentKeyword = ref('')
 const treeSelected = ref({ position: '', role: '' })
 const modal = ref('')
 const formError = ref('')
+const generatedCredentials = ref<{ username: string; password: string } | null>(null)
 const saving = ref(false)
 const rolePermissions = ref<string[]>([])
 const accessPerson = ref<any>(null)
@@ -848,8 +855,6 @@ async function save() {
   formError.value = ''
   if (!form.value.name.trim()) { formError.value = '请输入姓名'; return }
   if (modal.value === 'create') {
-    if (!form.value.username.trim()) { formError.value = '请输入登录用户名'; return }
-    if (form.value.password.length < 6) { formError.value = '初始密码至少 6 位'; return }
     if (!form.value.role) { formError.value = '请选择角色'; return }
   } else if (form.value.password && form.value.password.length < 6) {
     formError.value = '重置密码至少 6 位，留空则不修改'
@@ -860,8 +865,10 @@ async function save() {
     const payload = { ...form.value }
     delete payload.phone
     delete payload.department
-    if (modal.value === 'create') await api.createPerson(payload)
-    else await api.updatePerson(payload.username, payload)
+    if (modal.value === 'create') {
+      const result: any = await api.createPerson(payload)
+      generatedCredentials.value = result?.generatedCredentials || null
+    } else await api.updatePerson(payload.username, payload)
     modal.value = ''; await reload()
   } catch (e: any) { formError.value = e.message || '保存失败' }
   finally { saving.value = false }
@@ -1024,6 +1031,10 @@ th { color: var(--muted); font-weight: 600; }
 .effective-group > b { display: block; font-size: 12px; color: #6B7076; margin-bottom: 4px; }
 .effective-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 5px 0; border-bottom: 1px solid #F3F4F6; font-size: 12px; color: #4A4E52; }
 .effective-row small { color: #9A9EA3; font-size: 10px; margin-left: 4px; }
+.credential-toast { position: fixed; right: 24px; bottom: 24px; z-index: 200; background: #fff; border: 1px solid #E8EAED; border-left: 4px solid var(--red); border-radius: 10px; box-shadow: 0 12px 32px rgba(20,24,31,.16); padding: 14px 16px; display: grid; gap: 6px; font-size: 13px; }
+.credential-toast b { color: #242629; }
+.credential-toast span { color: #4A4E52; }
+.credential-toast button { margin-top: 4px; border: 0; border-radius: 6px; background: var(--red); color: #fff; padding: 6px 12px; cursor: pointer; }
 .detail-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 0 0; }
 .detail-foot .btn.primary { background: var(--red); border-color: var(--red); }
 .btn.sm { padding: 5px 10px; font-size: 12px; }

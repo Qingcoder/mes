@@ -4,6 +4,8 @@
 - personnel.json：部门、岗位、电话、状态、备注等人员扩展信息。
 - 权限边界：维护人员需要系统用户/角色管理权限；全局模块可通过 options 接口读取轻量人员字典。
 """
+import secrets
+import string
 from typing import Any, List
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -32,7 +34,7 @@ class PersonPermissionsIn(BaseModel):
 
 
 class PersonIn(BaseModel):
-    username: str
+    username: str = ""
     password: str = ""
     name: str = ""
     role: str = ""
@@ -181,9 +183,17 @@ def create_person(
     _require_manage(db, account)
     username = body.username.strip()
     password = body.password.strip()
+    generated_credentials = False
+    if not username:
+        index = db.query(models.Account).count() + 1
+        while db.query(models.Account).filter_by(username=f"user{index:04d}").first():
+            index += 1
+        username = f"user{index:04d}"
+        generated_credentials = True
+    if len(password) < 6:
+        password = "".join(secrets.choice(string.ascii_uppercase + string.digits) for _ in range(10))
+        generated_credentials = True
     role_code = body.role.strip()
-    if not username or len(password) < 6:
-        raise HTTPException(400, "用户名和密码必填，密码至少 6 位")
     if db.query(models.Account).filter_by(username=username).first():
         raise HTTPException(400, "登录账号已存在")
     if not db.query(models.Role).filter_by(code=role_code).first():
@@ -206,7 +216,10 @@ def create_person(
         name=name, role=role_code, avatar=name[:1],
     ))
     db.commit()
-    return _merge(db, meta)
+    result = _merge(db, meta)
+    if generated_credentials:
+        result["generatedCredentials"] = {"username": username, "password": password}
+    return result
 
 
 @router.put("/position/rename")

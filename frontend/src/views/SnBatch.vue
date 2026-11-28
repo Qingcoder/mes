@@ -21,6 +21,7 @@
         <textarea v-model="snText" rows="10" placeholder="DAP93226AS000019D&#10;DAP93226AS000027K"></textarea>
         <div class="toolbar">
           <button class="btn" type="button" @click="downloadTemplate">下载导入模板</button>
+          <button class="btn" type="button" @click="generateSamples">生成示例序列号</button>
           <label class="btn file-btn">选择表格文件<input type="file" accept=".csv,.txt,.xlsx,.xls" @change="onFile" /></label>
           <button class="btn primary" type="button" @click="parse">解析校验</button>
         </div>
@@ -64,6 +65,7 @@ import { api } from '../api'
 type Row = { sn: string; status: string; created?: string }
 
 const products = ref<{ code: string; name: string }[]>([])
+const fullProducts = ref<any[]>([])
 const productCode = ref('')
 const batch = ref('第一批')
 const snText = ref('')
@@ -78,7 +80,8 @@ const canConfirm = computed(() => !!productCode.value && validCount.value > 0)
 onMounted(async () => {
   try {
     const list: any[] = await api.productProfiles()
-    products.value = list.filter(p => p.code).map(p => ({ code: p.code, name: p.name || p.code }))
+    fullProducts.value = list.filter(p => p.code)
+    products.value = fullProducts.value.map(p => ({ code: p.code, name: p.name || p.code }))
     if (products.value.length) productCode.value = products.value[0].code
   } catch { msg.value = '产品型号加载失败'; ok.value = false }
 })
@@ -117,6 +120,17 @@ async function onFile(event: Event) {
 function downloadText(content: string, filename: string) {
   const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
   const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url)
+}
+function generateSamples() {
+  const product = fullProducts.value.find(p => p.code === productCode.value)
+  const prefix = String(product?.snRule?.leftPrefix || product?.code || 'DAP').toUpperCase().slice(0, 4)
+  const rest = Math.max(4, 16 - prefix.length)
+  const now = Date.now()
+  snText.value = Array.from({ length: 8 }, (_, i) => {
+    const tail = String((now + i) % Math.pow(10, rest)).padStart(rest, '0')
+    return (prefix + tail).slice(0, 16).toUpperCase()
+  }).join('\n')
+  parse()
 }
 function downloadTemplate() { downloadText('\uFEFF序列号\nDAP93226AS000019D\n', '序列号批量建档模板.csv') }
 function exportProblems() {

@@ -102,6 +102,13 @@ def products(db: Session = Depends(get_db), _=Depends(auth.current_account)):
     return _merged_products(db)
 
 
+@router.get("/next-code")
+def next_product_code(
+    account: models.Account = Depends(auth.current_account),
+):
+    return {"code": product_profiles_store._next_simple_code(product_profiles_store.list_profiles())}
+
+
 @router.get("/lookup")
 def lookup(sn: str, _=Depends(auth.current_account)):
     result = product_profiles_store.lookup_sn(sn)

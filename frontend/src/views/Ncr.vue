@@ -111,7 +111,13 @@
       <div class="modal" role="dialog" aria-modal="true">
         <h3>新建不良处置单</h3>
         <p class="sub">根据已判定不良的序列号创建处置单，系统自动带出工单、站点与不良码。</p>
-        <div class="field"><label>序列号</label><input v-model="createSn" class="mono" placeholder="16 位序列号" /></div>
+        <div class="field">
+          <label>序列号</label>
+          <div class="ncr-sn-row">
+            <input v-model="createSn" class="mono" placeholder="16 位序列号" />
+            <button class="btn" type="button" @click="createSn = 'DAP' + String(Date.now()).slice(-13)">生成</button>
+          </div>
+        </div>
         <div class="field"><label>不良备注</label><textarea v-model="createNote" maxlength="200" placeholder="选填"></textarea></div>
         <div class="modal-foot">
           <button class="btn" type="button" @click="createOpen = false">取消</button>
@@ -315,6 +321,8 @@ onMounted(load)
 .empty-detail { padding: 40px 0; text-align: center; color: var(--muted); font-size: 13px; }
 .ncr-msg { margin-top: 12px; }
 .modal { max-width: 460px; }
+.ncr-sn-row { display: flex; gap: 8px; }
+.ncr-sn-row input { flex: 1; min-width: 0; }
 @media (max-width: 900px) { .ncr-grid { grid-template-columns: 1fr; } }
 @media (max-width: 768px) {
   .ncr-stats { grid-template-columns: repeat(2, 1fr); }

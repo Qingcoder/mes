@@ -217,6 +217,7 @@ export const api = {
   qrConfirm: (sid: string) => req(`/api/qr/confirm?sid=${encodeURIComponent(sid)}`, {}),
   products: () => req<any[]>('/api/products'),
   productProfiles: () => req<any[]>('/api/product-profiles'),
+  nextProductCode: () => req<{ code: string }>('/api/product-profiles/next-code'),
   productProfile: (code: string) => req<any>(`/api/product-profiles/${encodeURIComponent(code)}`),
   lookupProductSn: (sn: string) => req<any>(`/api/product-profiles/lookup?sn=${encodeURIComponent(sn)}`),
   createSimpleProduct: (name: string) => req<any>('/api/product-profiles/simple', { name }, 'POST'),
