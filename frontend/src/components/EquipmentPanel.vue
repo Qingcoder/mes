@@ -152,7 +152,7 @@
             <tr v-for="(item, i) in importResult.skipped" :key="i"><td>{{ item.row }}</td><td class="mono">{{ item.code || '—' }}</td><td>{{ item.reason }}</td></tr>
           </tbody></table>
         </div>
-        <p class="sub">支持 `.xlsx / .xls / .csv`，可点击选择或直接拖入。默认按“单列设备名称（无表头）”读取；也兼容带设备名称表头的旧模板。编号自动分配，工站与产品按名称自动关联。</p>
+        <p class="sub">支持表格文件，可点击选择或直接拖入。默认按“单列设备名称（无表头）”读取；也兼容带设备名称表头的旧模板。编号自动分配，工站与产品按名称自动关联。</p>
         <label
           class="file-label import-drop"
           :class="{ active: importDragging }"
@@ -161,7 +161,7 @@
           @dragleave.prevent="importDragging = false"
           @drop.prevent="onImportDrop"
         >
-          {{ selectedImportFile ? selectedImportFile.name : '点击选择文件，或拖拽 Excel / CSV 到这里' }}
+          {{ selectedImportFile ? selectedImportFile.name : '点击选择文件，或拖拽表格文件到这里' }}
           <input ref="importInput" type="file" accept=".xlsx,.xls,.csv" @change="onImportFileChange" />
         </label>
         <div class="modal-foot">
@@ -467,7 +467,7 @@ function onImportDrop(event: DragEvent) {
 }
 async function importFile() {
   const file = selectedImportFile.value || importInput.value?.files?.[0]
-  if (!file) { importError.value = '请选择 Excel 或 CSV 文件'; return }
+  if (!file) { importError.value = '请选择表格文件'; return }
   importError.value = ''
   importResult.value = null
   importing.value = true

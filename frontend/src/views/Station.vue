@@ -334,7 +334,7 @@ function focusSn() { nextTick(() => snInput.value?.focus()) }
 function onStationChange(e: Event) {
   station.value = (e.target as HTMLSelectElement).value
   sn.value = ''; failCode.value = ''; snStatus.value = null; snDetail.value = null
-  msg.value = `已切换到 ${currentStationLabel.value}，请重新扫描 SN`; ok.value = true
+  msg.value = `已切换到 ${currentStationLabel.value}，请重新扫描序列号`; ok.value = true
   try { localStorage.setItem('mes_station', station.value) } catch { /* 隐私模式忽略 */ }
   void loadDefectCodes()
   focusSn()
@@ -510,8 +510,8 @@ async function validateSnRealtime() {
       productDetail: match.productDetail || productDetail.value,
     }
     try { snDetail.value = await api.unifiedQuerySn(code, match.source || '') } catch { snDetail.value = null }
-    flowResult.value = '人员 / 站点 / SN 匹配，待判定'; flowResultOk.value = true
-    msg.value = `SN ${code} 校验通过：当前人员、站点与工单 SN 池均匹配`; ok.value = true
+    flowResult.value = '人员 / 站点 / 序列号匹配，待判定'; flowResultOk.value = true
+    msg.value = `序列号 ${code} 校验通过：当前人员、站点与工单序列号池均匹配`; ok.value = true
     localStorage.setItem('mes_last_sn', code)
   } catch (e: any) {
     msg.value = `序列号校验未通过：${e.message || '当前人员、站点或工单序列号池不匹配'}`; ok.value = false; beep(false)
@@ -542,12 +542,12 @@ async function runStation(decision: 'pass' | 'fail', codeValue = '') {
       remark: decision === 'fail' ? (remark.value || '').trim() : undefined,
       operator: operator.value,
     }, route.path)
-    if (r.source) sourceLabel.value = r.source === 'remote' ? `线上 http://10.30.120.18:8080` : '本地 8007'
+    if (r.source) sourceLabel.value = r.source === 'remote' ? '线上接口' : '本地接口'
     flowResult.value = decision === 'pass' ? '合格 · 已流转至下一站' : '不合格 · 已转入维修站'
     flowResultOk.value = decision === 'pass'
     msg.value = (r.msg || '流转成功') + (r.source ? `（${r.source}）` : ''); ok.value = true
     const repairName = r.repairStation?.name || repair.value?.name || '维修站'
-    if (isDesktop.value) speak(decision === 'pass' ? '通过' : 'NG')
+    if (isDesktop.value) speak(decision === 'pass' ? '通过' : '不合格')
     snStatus.value.state = r.state || snStatus.value.state
     snStatus.value.stateText = stateText(snStatus.value.state)
     if (decision === 'fail') {
@@ -588,7 +588,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
   sn.value = code
   beep(true)
   focusSn()
-  msg.value = `已识别 ${code}，正在自动匹配 SN 池…`; ok.value = true
+  msg.value = `已识别 ${code}，正在自动匹配序列号池…`; ok.value = true
   await validateSnRealtime()
 }
 </script>

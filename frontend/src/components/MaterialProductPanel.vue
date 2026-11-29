@@ -22,7 +22,7 @@
 
     <div class="table-scroll">
       <table>
-        <thead><tr><th>编码</th><th>名称</th><th>SN</th><th>操作</th></tr></thead>
+        <thead><tr><th>编码</th><th>名称</th><th>序列号</th><th>操作</th></tr></thead>
         <tbody>
           <tr
             v-for="row in filteredRows"

@@ -2,8 +2,8 @@
   <div>
     <div class="grid g3">
       <div class="card">
-        <h2>按 SN 追溯</h2>
-        <div class="field"><label>SN</label><input v-model="sn" class="mono" placeholder="DAP93226AS00019D" /></div>
+        <h2>按序列号追溯</h2>
+        <div class="field"><label>序列号</label><input v-model="sn" class="mono" placeholder="DAP93226AS00019D" /></div>
         <button class="btn primary" @click="doSN">查询</button>
       </div>
       <div class="card">
@@ -20,21 +20,21 @@
     <div v-if="err" class="msg err">{{ err }}</div>
 
     <div v-if="snResult" class="card">
-      <h2>SN 追溯结果 · <span class="mono">{{ snResult.unit.sn }}</span></h2>
-      <p class="sub">工单 {{ snResult.wo_no }} · 当前状态 <span :class="['tag', snResult.unit.state]">{{ snResult.unit.state }}</span> · 箱号 {{ snResult.unit.box_no || '—' }}</p>
+      <h2>序列号追溯结果 · <span class="mono">{{ snResult.unit.sn }}</span></h2>
+      <p class="sub">工单 {{ snResult.wo_no }} · 当前状态 <span :class="['tag', snResult.unit.state]">{{ stateText(snResult.unit.state) }}</span> · 箱号 {{ snResult.unit.box_no || '—' }}</p>
       <div v-if="(snResult.chain || []).length > 1" class="chain-block">
-        <b>SN 替换链</b>
+        <b>序列号替换链</b>
         <div class="chain-line">
           <template v-for="(item, index) in snResult.chain" :key="item.sn + index">
             <span class="chain-node" :class="item.role">{{ item.sn }}</span>
             <span v-if="index < snResult.chain.length - 1" class="chain-arrow">→</span>
           </template>
         </div>
-        <p class="mini">共 {{ snResult.chain.length - 1 }} 次替换，当前 SN {{ snResult.unit.sn }}</p>
+        <p class="mini">共 {{ snResult.chain.length - 1 }} 次替换，当前序列号 {{ snResult.unit.sn }}</p>
       </div>
       <div class="table-scroll">
       <table><thead><tr><th>站点</th><th>结果</th><th>不良码</th><th>操作人</th><th>时间</th></tr></thead>
-        <tbody><tr v-for="r in snResult.records" :key="r.id"><td>{{ r.station }}</td><td><span :class="['tag', r.result === 'pass' ? 'station_done' : 'failed']">{{ r.result }}</span></td><td>{{ r.fail_code || '—' }}</td><td>{{ r.operator || '—' }}</td><td class="mono">{{ fmt(r.created_at) }}</td></tr></tbody>
+        <tbody><tr v-for="r in snResult.records" :key="r.id"><td>{{ r.station }}</td><td><span :class="['tag', r.result === 'pass' ? 'station_done' : 'failed']">{{ resultText(r.result) }}</span></td><td>{{ r.fail_code || '—' }}</td><td>{{ r.operator || '—' }}</td><td class="mono">{{ fmt(r.created_at) }}</td></tr></tbody>
       </table>
       </div>
     </div>
@@ -73,6 +73,17 @@ onMounted(async () => {
   if (route.query.box) { boxNo.value = String(route.query.box); doBox() }
 })
 function fmt(t: string) { return t ? new Date(t).toLocaleString('zh-CN') : '—' }
+function stateText(state: string) {
+  const map: Record<string, string> = {
+    pending: '待过站', passed: '已通过', station_done: '已通过', completed: '已完工',
+    failed: '不良', fail: '不良', rework: '维修中', hold: '待处理', packed: '已装箱',
+  }
+  return map[state] || state || '—'
+}
+function resultText(result: string) {
+  const map: Record<string, string> = { pass: '通过', fail: '不良', replace: '换标', receive: '收货', skip: '跳过' }
+  return map[result] || result || '—'
+}
 async function run(fn: () => Promise<any>, set: (v: any) => void) {
   err.value = ''; try { set(await fn()) } catch (e: any) { err.value = e.message }
 }

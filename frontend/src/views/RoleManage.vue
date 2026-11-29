@@ -78,7 +78,7 @@
       <p class="sub">复用现有审计日志数据源；仅在显式查询后展示，不自动输出</p>
       <div class="log-tabs">
         <button :class="{ active: logTab === 'permission' }" @click="logTab = 'permission'">权限变更日志</button>
-        <button :class="{ active: logTab === 'sn' }" @click="logTab = 'sn'">SN 日志查询</button>
+        <button :class="{ active: logTab === 'sn' }" @click="logTab = 'sn'">序列号日志查询</button>
       </div>
 
       <div v-if="logTab === 'permission'">
@@ -126,13 +126,13 @@
           <tbody>
             <tr v-for="log in snRows" :key="log.id">
               <td class="mini">{{ new Date(log.ts).toLocaleString('zh-CN', { hour12: false }) }}</td>
-              <td><span class="tag" :class="log.level === 'ERROR' ? 'failed' : (log.level === 'WARN' ? 'repairing' : 'station_done')">{{ log.level }}</span></td>
+              <td><span class="tag" :class="log.level === 'ERROR' ? 'failed' : (log.level === 'WARN' ? 'repairing' : 'station_done')">{{ levelText(log.level) }}</span></td>
               <td>{{ log.username }}</td>
-              <td class="mono">{{ log.action }}</td>
+              <td class="mono">{{ actionText(log.action) }}</td>
               <td class="mono">{{ log.target || '—' }}</td>
               <td class="mini">{{ log.detail || '—' }}</td>
             </tr>
-            <tr v-if="!snRows.length"><td colspan="6" class="empty">未找到匹配 SN 的日志记录</td></tr>
+            <tr v-if="!snRows.length"><td colspan="6" class="empty">未找到匹配序列号的日志记录</td></tr>
           </tbody>
         </table>
         </div>
@@ -387,6 +387,18 @@ function overviewPermissions(r: any) {
 }
 function permName(code: string) {
   return perms.value.find((p: any) => p.code === code)?.name || code
+}
+function levelText(level: string) {
+  const map: Record<string, string> = { ERROR: '错误', WARN: '警告', INFO: '信息', DEBUG: '调试' }
+  return map[level] || level || '—'
+}
+function actionText(action: string) {
+  const map: Record<string, string> = {
+    'station.pass': '过站通过', 'station.fail': '过站不良', 'sn.replace': '序列号换标',
+    'role.delete': '删除角色', 'role.restore': '恢复角色', 'account.profile.update': '修改个人资料',
+    'person.permissions.update': '更新人员权限', 'person.permissions.reset': '恢复跟随角色',
+  }
+  return map[action] || permName(action) || action || '—'
 }
 function roleTone(r: any, index: number) {
   if (r.code === 'admin') return 'tone-admin'

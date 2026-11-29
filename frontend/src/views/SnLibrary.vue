@@ -3,7 +3,7 @@
     <div class="head">
       <div>
         <h2>SN 库</h2>
-        <p class="sub">数据来自产品资料总表；在产品资料导入 SN 后自动汇总，本页只读。</p>
+        <p class="sub">数据来自产品资料总表；在产品资料导入序列号后自动汇总，本页只读。</p>
       </div>
       <div class="row">
         <button class="btn" type="button" :disabled="loading" @click="load">刷新</button>
@@ -74,7 +74,7 @@
               <router-link class="link" :to="{ path: '/product-info', query: { product: row.product } }">查看产品</router-link>
             </td>
           </tr>
-          <tr v-if="!pagedRows.length"><td colspan="6" class="empty">暂无 SN 记录，请先在产品资料中导入 SN</td></tr>
+          <tr v-if="!pagedRows.length"><td colspan="6" class="empty">暂无序列号记录，请先在产品资料中导入序列号</td></tr>
         </tbody>
       </table>
     </div>

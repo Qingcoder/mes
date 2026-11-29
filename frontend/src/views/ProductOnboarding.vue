@@ -32,7 +32,7 @@
             <option value="claw">夹爪主线 V1</option>
             <option value="generic">通用主线</option>
           </select>
-          <span class="version">版本 V1 · 启用</span>
+          <span class="version">版本一 · 启用</span>
         </div>
         <div class="steps">
           <div v-for="(step, index) in routeSteps" :key="step.code" class="step">

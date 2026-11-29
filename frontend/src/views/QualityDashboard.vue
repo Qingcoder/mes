@@ -20,14 +20,14 @@
 
       <div v-if="!data.quality.hasData" class="data-banner">
         <b>当前没有过站记录</b>
-        <span>良品率、不良率与 CPK 会在扫码过站后自动计算；WIP 状态仍按当前 SN 展示。</span>
+        <span>良品率、不良率与过程能力指数会在扫码过站后自动计算；在制状态仍按当前序列号展示。</span>
       </div>
 
       <div class="kpi-grid">
         <section class="card kpi primary">
-          <span>WIP 在制数量</span>
+          <span>在制数量</span>
           <b>{{ data.wip.total }}</b>
-          <small>共 {{ data.wip.unitTotal }} 个 SN，未包装计入在制</small>
+          <small>共 {{ data.wip.unitTotal }} 个序列号，未包装计入在制</small>
         </section>
         <section class="card kpi good">
           <span>良品率</span>
@@ -40,7 +40,7 @@
           <small>不良 {{ data.quality.failed }} / 返修 {{ data.quality.reworked }}</small>
         </section>
         <section class="card kpi">
-          <span>CPK 估算</span>
+          <span>过程能力估算</span>
           <b :class="{ warn: data.quality.cpk < data.quality.cpkTarget && data.quality.hasData }">
             {{ data.quality.hasData ? data.quality.cpk : '—' }}
           </b>
@@ -50,10 +50,10 @@
 
       <div class="split-grid">
         <section class="card">
-          <div class="panel-head"><div><b>WIP 状态分布</b><p class="mini">按 SN 当前状态统计</p></div></div>
+          <div class="panel-head"><div><b>在制状态分布</b><p class="mini">按序列号当前状态统计</p></div></div>
           <div v-if="wipStatuses.length" class="wip-body">
             <div class="donut-wrap">
-              <svg viewBox="0 0 120 120" role="img" aria-label="WIP状态分布">
+              <svg viewBox="0 0 120 120" role="img" aria-label="在制状态分布">
                 <circle cx="60" cy="60" r="46" pathLength="100" class="donut-track" />
                 <circle
                   v-for="item in statusArcs" :key="item.key"
@@ -63,7 +63,7 @@
                   :stroke-dashoffset="item.offset"
                 />
               </svg>
-              <div class="donut-center"><b>{{ data.wip.total }}</b><span>在制 SN</span></div>
+              <div class="donut-center"><b>{{ data.wip.total }}</b><span>在制序列号</span></div>
             </div>
             <div class="status-list">
               <div v-for="item in wipStatuses" :key="item.key" class="status-row">
@@ -75,7 +75,7 @@
               </div>
             </div>
           </div>
-          <div v-else class="empty">暂无 WIP 数据</div>
+          <div v-else class="empty">暂无在制数据</div>
         </section>
 
         <section class="card">
@@ -138,9 +138,9 @@
         </section>
 
         <section class="card">
-          <div class="panel-head"><div><b>CPK 趋势</b><p class="mini">近 7 日过程能力估算变化</p></div><span class="target">目标线 {{ data.quality.cpkTarget }}</span></div>
+          <div class="panel-head"><div><b>过程能力趋势</b><p class="mini">近 7 日过程能力估算变化</p></div><span class="target">目标线 {{ data.quality.cpkTarget }}</span></div>
           <div v-if="hasTrendData" class="chart-wrap trend">
-            <svg :viewBox="`0 0 ${trendWidth} ${trendHeight}`" role="img" aria-label="CPK趋势图">
+            <svg :viewBox="`0 0 ${trendWidth} ${trendHeight}`" role="img" aria-label="过程能力趋势图">
               <g v-for="line in trendGrid" :key="line.value">
                 <line :x1="chartLeft" :x2="trendWidth - 20" :y1="line.y" :y2="line.y" class="grid-line" />
                 <text :x="chartLeft - 8" :y="line.y + 4" text-anchor="end" class="axis-label">{{ line.value }}</text>
@@ -155,8 +155,8 @@
               </g>
             </svg>
           </div>
-          <div v-else class="empty">暂无过站数据，CPK 趋势将在采集后显示</div>
-          <p class="note">CPK 由过站一次通过率折算，用于发现趋势变化，不替代测量数据计算的过程能力。</p>
+          <div v-else class="empty">暂无过站数据，过程能力趋势将在采集后显示</div>
+          <p class="note">过程能力由过站一次通过率折算，用于发现趋势变化，不替代测量数据计算的过程能力。</p>
         </section>
       </div>
     </template>

@@ -103,7 +103,7 @@
             </td>
             <td>{{ w.pack_qty }}</td>
             <td><span :class="['tag', 'wo-tag-' + w.status]">{{ statusLabel(w.status) }}</span></td>
-            <td><button class="btn" @click="viewWO(w.id)">查看 SN</button></td>
+            <td><button class="btn" @click="viewWO(w.id)">查看序列号</button></td>
           </tr>
           <tr v-if="!wos.length"><td colspan="8" style="text-align:center;color:var(--muted)">暂无工单</td></tr>
         </tbody>
@@ -118,7 +118,7 @@
         <tbody>
           <tr v-for="u in detail.sns" :key="u.id">
             <td class="mono">{{ u.sn }}</td><td>{{ u.current_station || '—' }}</td>
-            <td><span :class="['tag', u.state]">{{ u.state }}</span></td>
+            <td><span :class="['tag', u.state]">{{ unitStateText(u.state) }}</span></td>
             <td>{{ u.fail_code || '—' }}</td><td class="mono">{{ u.box_no || '—' }}</td>
             <td><button v-if="u.state === 'failed'" class="btn" @click="rework(u)">返修回当前站</button></td>
           </tr>
@@ -236,6 +236,13 @@ function statusLabel(status: string) {
     draft: '草稿', issued: '已下发', running: '生产中', finished: '已完工', closed: '已关闭',
   }
   return map[status] || status || '—'
+}
+function unitStateText(state: string) {
+  const map: Record<string, string> = {
+    pending: '待过站', passed: '已通过', station_done: '已通过', completed: '已完工',
+    failed: '不良', fail: '不良', rework: '维修中', hold: '待处理', packed: '已装箱',
+  }
+  return map[state] || state || '—'
 }
 function setRelated(kind: 'equipment' | 'persons', value: string) {
   const key = kind === 'equipment' ? 'relatedEquipment' : 'relatedPersons'

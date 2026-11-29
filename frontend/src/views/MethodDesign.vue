@@ -107,7 +107,7 @@
                 <option value="pendingFirst">待过站优先</option>
               </select>
             </label>
-            <label>SN 池范围
+            <label>序列号池范围
               <select v-model="config.settings.snPoolScope" @change="markDirty">
                 <option value="workOrder">按工单</option>
               </select>
@@ -227,7 +227,7 @@
                 <button class="link danger-link" type="button" @click="selected.params.splice(index, 1); markDirty()">删除</button>
               </div>
             </div>
-            <div v-else class="empty-box">暂无工艺参数，可手动新增或导入 Excel/CSV</div>
+            <div v-else class="empty-box">暂无工艺参数，可手动新增或导入表格文件</div>
 
             <div class="temporarily-hidden">
               <div class="section-head">

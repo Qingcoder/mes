@@ -93,7 +93,7 @@
         <h3>{{ modalTitle }}</h3>
         <template v-if="modal === 'site'">
           <div class="field"><label>站点名称</label><input v-model="form.name" placeholder="如：质量看板" /></div>
-          <div class="field"><label>URL</label><input v-model="form.url" placeholder="/wo 或 https://example.com" /></div>
+          <div class="field"><label>URL</label><input v-model="form.url" placeholder="/工单 或 外部链接" /></div>
           <div class="field"><label>图标</label><input v-model="form.icon" placeholder="单个字符，如 ◇" /></div>
           <div class="field"><label>分组</label><select v-model="form.groupId"><option value="">未分组</option><option v-for="g in config.groups" :key="g.id" :value="g.id">{{ g.name }}</option></select></div>
           <div class="field"><label>描述</label><textarea v-model="form.description" rows="2" /></div>

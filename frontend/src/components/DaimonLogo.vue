@@ -6,7 +6,7 @@
     viewBox="0 0 138 25"
     xmlns="http://www.w3.org/2000/svg"
     role="img"
-    aria-label="戴盟 DAIMON ROBOTICS"
+    aria-label="戴盟机器人"
   >
     <defs>
       <radialGradient id="dmLogoHalo" cx="50%" cy="50%" r="50%">

@@ -2,7 +2,7 @@
   <div class="grid g2">
     <div class="card">
       <h2>包装出库</h2>
-      <p class="sub">所有 SN 必须通过最后一站才允许装箱</p>
+      <p class="sub">所有序列号必须通过最后一站才允许装箱</p>
       <div class="field"><label>箱号</label><input v-model="boxNo" class="mono" placeholder="BOX-001" /></div>
       <div class="field"><label>本箱 SN（每行一个，或逗号分隔）</label><textarea v-model="snText" rows="10" class="mono" placeholder="DAP93226AS00019D&#10;DAP93226AS000294"></textarea></div>
       <div class="toolbar">
@@ -20,7 +20,7 @@
       <ul style="line-height:2;margin-left:20px;color:var(--gray)">
         <li>配比在建单时自定义（N 台/箱），不写死产品类型</li>
         <li>一箱只能装同一工单的 SN</li>
-        <li>未通过全部站点的 SN 会被拒绝</li>
+        <li>未通过全部站点的序列号会被拒绝</li>
         <li>封箱后生成箱号，可在「数据查询」按箱号反查</li>
       </ul>
       <div class="msg ok" v-if="lastBox">

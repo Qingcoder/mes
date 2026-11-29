@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T07:25:15.092588Z",
+  "updatedAt": "2026-11-29T07:38:02.006578Z",
   "persons": [
     {
       "username": "主管",
@@ -182,7 +182,7 @@
       "createdBy": "admin",
       "createdAt": "2026-11-28T12:30:42.902071Z",
       "updatedBy": "admin",
-      "updatedAt": "2026-11-28T12:30:42.902071Z"
+      "updatedAt": "2026-11-29T07:38:01.969347Z"
     }
   ],
   "permissionOverrides": {

@@ -3,33 +3,33 @@
     <div class="card detail-card">
       <div class="detail-head">
         <div>
-          <h2>SN 详情</h2>
-          <p class="sub">当前 SN 的工单、状态与逐站过站记录</p>
+          <h2>序列号详情</h2>
+          <p class="sub">当前序列号的工单、状态与逐站过站记录</p>
         </div>
         <button class="btn" @click="router.push('/station')">返回过站</button>
       </div>
 
-      <div v-if="!sn" class="msg err">未获取到 SN，请从过站页点击详情。</div>
+      <div v-if="!sn" class="msg err">未获取到序列号，请从过站页点击详情。</div>
 
       <template v-else>
         <div v-if="loading" class="msg">加载中…</div>
         <div v-else-if="error" class="msg err">{{ error }}</div>
         <template v-else-if="detail">
           <div class="kv">
-            <div><span>SN</span><b class="mono">{{ detail.unit.sn }}</b></div>
+            <div><span>序列号</span><b class="mono">{{ detail.unit.sn }}</b></div>
             <div><span>工单</span><b class="mono">{{ detail.wo_no || '—' }}</b></div>
-            <div><span>当前状态</span><b><span class="tag" :class="detail.unit.state">{{ detail.unit.state }}</span></b></div>
+            <div><span>当前状态</span><b><span class="tag" :class="detail.unit.state">{{ stateText(detail.unit.state) }}</span></b></div>
             <div><span>当前站点</span><b>{{ detail.unit.current_station || '—' }}</b></div>
             <div><span>不良代码</span><b class="mono">{{ detail.unit.fail_code || '—' }}</b></div>
             <div><span>箱号</span><b class="mono">{{ detail.unit.box_no || '—' }}</b></div>
           </div>
 
           <div v-if="(detail.chain || []).length > 1" class="chain-block">
-            <h3>SN 替换链</h3>
-            <p class="sub">同一台设备多次换标：{{ detail.chain.length - 1 }} 次替换，查询任一 SN 都能定位到当前设备。</p>
+            <h3>序列号替换链</h3>
+            <p class="sub">同一台设备多次换标：{{ detail.chain.length - 1 }} 次替换，查询任一序列号都能定位到当前设备。</p>
             <div class="table-scroll">
               <table>
-                <thead><tr><th>顺序</th><th>SN</th><th>状态</th><th>站点</th><th>操作人</th><th>原因</th><th>时间</th></tr></thead>
+                <thead><tr><th>顺序</th><th>序列号</th><th>状态</th><th>站点</th><th>操作人</th><th>原因</th><th>时间</th></tr></thead>
                 <tbody>
                   <tr v-for="(item, index) in detail.chain" :key="item.sn + index">
                     <td>{{ index + 1 }}</td>
@@ -52,7 +52,7 @@
               <tbody>
                 <tr v-for="r in detail.records || []" :key="r.id">
                   <td>{{ r.station }}</td>
-                  <td><span class="tag" :class="r.result === 'pass' ? 'station_done' : 'failed'">{{ r.result }}</span></td>
+                  <td><span class="tag" :class="r.result === 'pass' ? 'station_done' : 'failed'">{{ resultText(r.result) }}</span></td>
                   <td class="mono">{{ r.fail_code || '—' }}</td>
                   <td>{{ r.operator || '—' }}</td>
                   <td class="mono">{{ fmt(r.created_at) }}</td>
@@ -81,6 +81,17 @@ const error = ref('')
 
 function fmt(t: string) {
   return t ? new Date(t).toLocaleString('zh-CN', { hour12: false }) : '—'
+}
+function stateText(state: string) {
+  const map: Record<string, string> = {
+    pending: '待过站', passed: '已通过', station_done: '已通过', completed: '已完工',
+    failed: '不良', fail: '不良', rework: '维修中', hold: '待处理', packed: '已装箱',
+  }
+  return map[state] || state || '—'
+}
+function resultText(result: string) {
+  const map: Record<string, string> = { pass: '通过', fail: '不良', replace: '换标', receive: '收货', skip: '跳过' }
+  return map[result] || result || '—'
 }
 
 async function load() {

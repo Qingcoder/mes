@@ -3,7 +3,7 @@
     <div class="head">
       <div>
         <h2>产品资料</h2>
-        <p class="sub">先由你命名产品，再导入 SN；系统不会根据文件名或 SN 自动识别版本。</p>
+        <p class="sub">先由你命名产品，再导入序列号；系统不会根据文件名或序列号自动识别版本。</p>
       </div>
       <div class="row">
         <router-link class="btn" to="/wo">返回工单管理</router-link>
@@ -41,7 +41,7 @@
               <input v-model="nameDraft" :disabled="!canManage" placeholder="请输入产品名称" @keyup.enter="saveName" />
               <button v-if="canManage" class="btn primary" type="button" @click="saveName">保存名称</button>
             </div>
-            <p class="mini">产品名称由你填写；系统只生成编码和 SN 清单结构，不会自动判断版本。</p>
+            <p class="mini">产品名称由你填写；系统只生成编码和序列号清单结构，不会自动判断版本。</p>
           </template>
           <div v-else class="empty">请先新增或选择产品</div>
         </section>
@@ -51,7 +51,7 @@
           <p class="mini">当前产品：{{ product.name }}。SN 只会导入到这个产品，不会自动切换到其他版本。</p>
           <div class="import-grid">
             <div class="single-add-row">
-              <input v-model="singleSn" class="mono" placeholder="输入单个 SN 后点添加" @keyup.enter="addSingleSn" />
+              <input v-model="singleSn" class="mono" placeholder="输入单个序列号后点添加" @keyup.enter="addSingleSn" />
               <button class="btn sm" type="button" :disabled="!canManage || !singleSn.trim()" @click="addSingleSn">添加单个</button>
             </div>
             <label class="full-line">
@@ -59,7 +59,7 @@
               <textarea v-model="snText" rows="6" class="mono" placeholder="DAGZ2226BP00016A"></textarea>
             </label>
             <div class="full-line">
-              <span class="drop-label">或拖拽文件到这里（.xlsx / .xls / .csv / .txt）</span>
+              <span class="drop-label">或拖拽表格文件到这里</span>
               <div
                 class="sn-drop-zone"
                 :class="{ active: snDragging }"
@@ -92,7 +92,7 @@
 
         <section class="card">
           <div class="panel-head">
-            <b>SN 清单</b>
+            <b>序列号清单</b>
             <span class="mini">共 {{ allRows.length }} 个</span>
           </div>
           <div class="toolbar inline">
@@ -101,7 +101,7 @@
           </div>
           <div class="table-scroll">
             <table>
-              <thead><tr><th>选择</th><th>序号</th><th>SN</th><th>操作</th></tr></thead>
+              <thead><tr><th>选择</th><th>序号</th><th>序列号</th><th>操作</th></tr></thead>
               <tbody>
                 <tr v-for="(row, index) in pagedRows" :key="row.sn">
                   <td><input v-if="canManage" type="checkbox" :checked="selectedSns.includes(row.sn)" @change="toggleSn(row.sn)" /></td>
@@ -124,7 +124,7 @@
 
         <section v-if="product && canManage" class="card delete-sn-card">
           <div class="panel-head"><b>删除 SN</b><span class="mini">独立操作区</span></div>
-          <p class="mini">当前产品：{{ product.name }}（{{ selectedCode }}）。先在上方 SN 清单勾选，再在这里删除。</p>
+          <p class="mini">当前产品：{{ product.name }}（{{ selectedCode }}）。先在上方序列号清单勾选，再在这里删除。</p>
           <div class="delete-sn-bar">
             <span class="selected-count">已选 <b>{{ selectedSns.length }}</b> 个</span>
             <button class="btn sm" type="button" :disabled="!filteredRows.length" @click="selectAllFiltered">全选当前结果</button>
@@ -140,7 +140,7 @@
       <div class="modal small" role="dialog" aria-modal="true">
         <div class="panel-head"><b>新增产品</b><button class="btn sm" type="button" @click="createOpen = false">关闭</button></div>
         <div v-if="formError" class="msg err">{{ formError }}</div>
-        <p class="sub">请按这批 SN 的实际版本自行命名；系统不会从文件名推断版本。</p>
+        <p class="sub">请按这批序列号的实际版本自行命名；系统不会从文件名推断版本。</p>
         <label>产品名称<input v-model="newName" autofocus placeholder="如：V2.5 无本体数采夹爪" @keyup.enter="saveProduct" /></label>
         <div class="modal-foot">
           <button class="btn" type="button" @click="createOpen = false">取消</button>
@@ -322,7 +322,7 @@ async function removeSelectedSns() {
   }
 }
 async function removeSn(sn: string) {
-  if (!selectedCode.value || !window.confirm(`确认删除 SN ${sn}？`)) return
+  if (!selectedCode.value || !window.confirm(`确认删除序列号 ${sn}？`)) return
   try {
     await api.deleteProductSn(selectedCode.value, sn)
     await selectProduct(selectedCode.value)
@@ -333,11 +333,11 @@ async function removeSn(sn: string) {
 }
 function copySn(sn: string) { void navigator.clipboard?.writeText(sn) }
 function exportSn() {
-  const csv = ['SN', ...allRows.value.map((r: any) => r.sn)].join('\n')
+  const csv = ['序列号', ...allRows.value.map((r: any) => r.sn)].join('\n')
   const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = `${selectedCode.value || 'product'}-SN清单.csv`
+  link.download = `${selectedCode.value || '产品'}-序列号清单.csv`
   link.click()
   URL.revokeObjectURL(url)
 }
