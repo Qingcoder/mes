@@ -1,5 +1,5 @@
 <template>
-  <div v-if="visible" class="map-mask" @click.self="emit('close')">
+  <div v-if="visible" class="map-mask" @click.self="onMaskClick">
     <div class="map-sheet" role="dialog" aria-modal="true">
       <div class="map-head">
         <b>个人资料</b>
@@ -51,6 +51,10 @@ watch(() => props.visible, async (open) => {
     form.role = profile.role || ''
   } catch (e: any) { error.value = e.message || '资料加载失败' }
 })
+
+function onMaskClick() {
+  if (!saving.value) emit('close')
+}
 
 async function save() {
   const name = String(form.name || '').trim()

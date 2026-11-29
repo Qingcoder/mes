@@ -1,6 +1,6 @@
 <template>
   <teleport to="body">
-    <div v-if="visible" class="scanner-mask" @click.self="close">
+    <div v-if="visible" class="scanner-mask" @click.self="onMaskClick">
       <div class="scanner-card">
         <div class="scanner-head">
           <h3>扫描序列号</h3>
@@ -226,6 +226,10 @@ function open(photoOnly = false) {
   preferAlbum = photoOnly
   if (photoOnly) pickPhoto('album')
   else void start()
+}
+
+function onMaskClick() {
+  if (!manualMode.value) close()
 }
 
 function close() {

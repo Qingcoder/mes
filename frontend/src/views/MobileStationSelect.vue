@@ -1,7 +1,7 @@
 <template>
   <div class="m-select">
     <header class="m-head">
-      <button class="m-back" type="button" @click="router.back()">‹</button>
+      <button class="m-back" type="button" aria-label="返回" @click="router.back()">←</button>
       <b>选择作业站点</b>
       <button class="m-user" type="button" aria-label="个人资料" @click="profileOpen = true">{{ user?.avatar || (user?.name || '操')[0] }}</button>
     </header>

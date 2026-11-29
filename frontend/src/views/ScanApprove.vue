@@ -3,7 +3,7 @@
     <div class="approve-card">
       <div class="ap-icon">✓</div>
       <h2>扫码登录确认</h2>
-      <p v-if="!done" class="ap-sub">请确认是否登录到戴盟 生产管理平台</p>
+      <p v-if="!done" class="ap-sub">请确认是否登录到戴盟生产管理平台</p>
       <p v-else class="ap-sub ok">已确认，可返回电脑端</p>
 
       <div v-if="!done" class="ap-info">
@@ -19,6 +19,7 @@
       <button v-else-if="!done" class="btn primary ap-btn" @click="approve" :disabled="busy">
         {{ busy ? '确认中…' : '确认登录' }}
       </button>
+      <button v-if="!done" class="btn ghost ap-btn" type="button" @click="router.push('/m/login')">返回</button>
       <p class="ap-foot">仅在你主动扫码后才会授权，请勿确认未知来源的请求</p>
     </div>
   </div>

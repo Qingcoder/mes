@@ -1,7 +1,7 @@
 <template>
   <div class="m-station">
     <header class="m-head">
-      <button class="m-back" type="button" @click="router.push('/m/stations')">‹</button>
+      <button class="m-back" type="button" aria-label="返回站点选择" @click="router.push('/m/stations')">←</button>
       <b>{{ stationLabel }}</b>
       <button class="m-user" type="button" aria-label="个人资料" @click="profileOpen = true">{{ user?.avatar || (user?.name || user?.username || '操')[0] }}</button>
     </header>
@@ -118,7 +118,7 @@
       <button class="m-btn fail" type="button" :disabled="!current || branch !== 'existing' || saving" @click="ncrOpen = true">⚠ 不良</button>
     </div>
 
-    <div v-if="replaceOpen" class="m-mask" @click.self="replaceOpen = false">
+    <div v-if="replaceOpen" class="m-mask">
       <div class="m-sheet">
         <div class="m-sheet-head"><b>序列号换标</b><button type="button" @click="replaceOpen = false">✕</button></div>
         <div class="m-old-card">
@@ -146,7 +146,7 @@
       </div>
     </div>
 
-    <div v-if="ncrOpen" class="m-mask" @click.self="ncrOpen = false">
+    <div v-if="ncrOpen" class="m-mask">
       <div class="m-sheet">
         <div class="m-sheet-head"><b>不良上报</b><button type="button" @click="ncrOpen = false">✕</button></div>
         <p class="m-sheet-sn">当前序列号 <b>{{ current?.sn }}</b> <span>不良</span></p>
