@@ -66,7 +66,6 @@ import { downloadXlsx } from '../utils/import'
 type Row = { sn: string; status: string; created?: string }
 
 const products = ref<{ code: string; name: string }[]>([])
-const fullProducts = ref<any[]>([])
 const productCode = ref('')
 const batch = ref('第一批')
 const snText = ref('')
@@ -81,8 +80,7 @@ const canConfirm = computed(() => !!productCode.value && validCount.value > 0)
 onMounted(async () => {
   try {
     const list: any[] = await api.productProfiles()
-    fullProducts.value = list.filter(p => p.code)
-    products.value = fullProducts.value.map(p => ({ code: p.code, name: p.name || p.code }))
+    products.value = list.filter(p => p.code).map(p => ({ code: p.code, name: p.name || p.code }))
     if (products.value.length) productCode.value = products.value[0].code
   } catch { msg.value = '产品型号加载失败'; ok.value = false }
 })

@@ -70,10 +70,7 @@ const templateKey = ref('claw')
 const saving = ref(false)
 const msg = ref('')
 const ok = ref(true)
-const form = reactive<any>({
-  code: '', name: '', family: '', description: '',
-  snRule: { length: 16, leftPrefix: '', rightPrefix: '', sideBy: '' },
-})
+const form = reactive<any>({ code: '', name: '', family: '', description: '' })
 const related = reactive({ equipment: [] as string[], persons: [] as string[], failCodes: [] as string[] })
 
 const filteredProducts = computed(() => {
@@ -100,11 +97,6 @@ function select(code: string) {
   form.name = p.name || ''
   form.family = p.family || ''
   form.description = p.description || ''
-  const rule = p.snRule || {}
-  form.snRule = {
-    length: Number(rule.length || 16), leftPrefix: rule.leftPrefix || '',
-    rightPrefix: rule.rightPrefix || '', sideBy: rule.sideBy || '',
-  }
   related.equipment = (p.relatedEquipment || []).map((item: any) => item.name || item.code)
   related.persons = (p.relatedPersons || []).map((item: any) => item.name || item.code)
   related.failCodes = (p.failCodes || []).map((item: any) => item.name || item.code)
@@ -112,7 +104,6 @@ function select(code: string) {
 }
 async function createProduct() {
   form.name = ''; form.family = ''; form.description = ''
-  form.snRule = { length: 16, leftPrefix: '', rightPrefix: '', sideBy: '' }
   currentCode.value = ''
   try {
     const next: any = await api.nextProductCode()
@@ -124,9 +115,7 @@ async function createProduct() {
 async function save() {
   saving.value = true; msg.value = ''
   try {
-    const { snRule, ...base } = form
-    void snRule
-    const payload = { ...base, relatedEquipment: related.equipment, relatedPersons: related.persons, failCodes: related.failCodes }
+    const payload = { ...form, relatedEquipment: related.equipment, relatedPersons: related.persons, failCodes: related.failCodes }
     if (currentCode.value) await api.updateProductProfile(currentCode.value, payload)
     else await api.createProductProfile(payload)
     ok.value = true; msg.value = '产品接入配置已保存'

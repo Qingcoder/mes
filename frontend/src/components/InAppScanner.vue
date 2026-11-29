@@ -302,10 +302,6 @@ function open(photoOnly = false) {
   else void start()
 }
 
-function onMaskClick() {
-  if (!manualMode.value) close()
-}
-
 function close() {
   stop()
   visible.value = false

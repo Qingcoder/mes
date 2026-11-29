@@ -9,12 +9,7 @@
     </div>
     <h1 class="login-title">戴盟生产管理平台</h1>
     <p class="login-subtitle">请使用系统分配的账号登录</p>
-    <div class="auth-tabs">
-      <button type="button" class="active">账号登录</button>
-    </div>
-    <QrLoginPanel v-if="mode === 'qr'" :qr-data-url="qrDataUrl" :message="qrMessage" @refresh="createQr" />
     <PasswordLoginForm
-      v-else
       v-model:username="username"
       v-model:password="password"
       :loading="loading"
@@ -26,12 +21,10 @@
 </template>
 
 <script setup lang="ts">
-import { onMounted, onUnmounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import QRCode from 'qrcode'
 import { api, clearToken, getToken, setToken, setUser, setPermissions } from '../api'
 import PasswordLoginForm from '../components/PasswordLoginForm.vue'
-import QrLoginPanel from '../components/QrLoginPanel.vue'
 
 const router = useRouter()
 const route = useRoute()
@@ -39,12 +32,7 @@ const username = ref('admin')
 const password = ref('')
 const msg = ref('')
 const loading = ref(false)
-const mode = ref<'qr' | 'password'>('password')
-const qrDataUrl = ref('')
-const qrMessage = ref('')
 let finishing = false
-let qrSid = ''
-let qrTimer: ReturnType<typeof setInterval> | null = null
 
 async function finishLogin(payload: any) {
   if (finishing) return
@@ -92,50 +80,6 @@ async function submit() {
   finally { loading.value = false }
 }
 
-function stopQrPoll() {
-  if (qrTimer) { clearInterval(qrTimer); qrTimer = null }
-}
-async function createQr() {
-  stopQrPoll()
-  qrDataUrl.value = ''
-  qrMessage.value = '生成二维码…'
-  try {
-    const session = await api.qrCreate()
-    qrSid = session.sid
-    let origin = window.location.origin
-    try {
-      const info = await api.lanInfo()
-      if (info.secureBase) origin = info.secureBase
-      else if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
-    } catch { /* 局域网信息不可用时退回当前域名 */ }
-    const url = `${origin}/scan-approve?sid=${encodeURIComponent(qrSid)}`
-    qrDataUrl.value = await QRCode.toDataURL(url, { width: 220, margin: 1, color: { dark: '#1E2126', light: '#FFFFFF' } })
-    qrMessage.value = ''
-    qrTimer = setInterval(() => { void pollQr() }, 1500)
-  } catch (e: any) {
-    qrMessage.value = e.message || '二维码生成失败，请点击刷新'
-  }
-}
-async function pollQr() {
-  if (!qrSid) return
-  try {
-    const status = await api.qrStatus(qrSid)
-    if (status.status === 'confirmed' && status.user?.token) {
-      stopQrPoll()
-      await finishLogin(status.user)
-    } else if (status.status === 'expired') {
-      stopQrPoll()
-      qrMessage.value = '二维码已过期，请刷新'
-    }
-  } catch { /* 轮询期间网络抖动不打断登录 */ }
-}
-function switchMode(next: 'qr' | 'password') {
-  stopQrPoll()
-  mode.value = next
-  msg.value = ''
-  if (next === 'qr') void createQr()
-}
-
 onMounted(() => {
   if (route.query.force === '1') clearToken()
   if (String(route.query.auto || '') === '1' && !getToken()) {
@@ -144,12 +88,4 @@ onMounted(() => {
     void submit()
   }
 })
-onUnmounted(stopQrPoll)
-
 </script>
-
-<style scoped>
-.auth-tabs { display: flex; gap: 6px; margin-bottom: 20px; background: #F3F4F6; padding: 4px; border-radius: 8px; }
-.auth-tabs button { flex: 1; border: 0; border-radius: 6px; padding: 8px; background: transparent; color: #8B8F94; font-size: 14px; font-weight: 600; cursor: pointer; font-family: inherit; }
-.auth-tabs button.active { background: #fff; color: var(--red); box-shadow: 0 1px 4px rgba(20,24,31,.08); }
-</style>
