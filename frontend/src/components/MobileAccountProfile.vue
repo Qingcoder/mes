@@ -35,7 +35,7 @@ const form = reactive<any>({ username: '', name: '', avatar: '', role: '' })
 const saving = ref(false)
 const error = ref('')
 const roleLabel = computed(() => {
-  const map: Record<string, string> = { admin: '系统管理员', operator: '操作员', viewer: '质检员' }
+  const map: Record<string, string> = { admin: '系统管理员', role_001: '操作员', role_002: '一级角色' }
   const role = String(form.role || '')
   return map[role] || role || '—'
 })

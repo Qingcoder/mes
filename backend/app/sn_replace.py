@@ -72,18 +72,56 @@ def find_unit_by_sn(db: Session, sn: str) -> Optional[models.Unit]:
 
 
 def unit_history(db: Session, unit: models.Unit) -> List[Dict[str, Any]]:
-    """设备的完整履历：过站记录 + 替换记录，按时间合并。"""
+    """设备的完整履历：过站记录 + 替换记录，按时间合并。
+
+    编码字段保留用于追溯，同时补充名称字段供手机端中文履历展示；名称取不到时回退编码。
+    """
+    from . import defect_code_store, process_design_store
+
+    station_names = {
+        str(row.get("code") or "").strip(): str(row.get("name") or "").strip()
+        for row in process_design_store.load_config().get("stations", [])
+        if row.get("code")
+    }
+    fail_names = {
+        str(row.get("code") or "").strip(): str(row.get("name") or "").strip()
+        for row in defect_code_store.list_codes()
+        if row.get("code")
+    }
+    account_names = {
+        row.username: (row.name or row.username)
+        for row in db.query(models.Account).all()
+    }
+
+    def station_name(code: str) -> str:
+        return station_names.get(code, code)
+
+    def operator_name(code: str) -> str:
+        return account_names.get(code, code)
+
+    def fail_name(code: str) -> str:
+        return fail_names.get(code, code)
+
     items: List[Dict[str, Any]] = []
     for record in unit.records:
+        station = str(record.station or "").strip()
+        fail_code = str(record.fail_code or "").strip()
+        operator = str(record.operator or "").strip()
         items.append({
-            "kind": "station", "station": record.station or "", "result": record.result,
-            "failCode": record.fail_code or "", "operator": record.operator or "",
+            "kind": "station", "station": station, "stationName": station_name(station),
+            "result": record.result,
+            "failCode": fail_code, "failName": fail_name(fail_code),
+            "operator": operator, "operatorName": operator_name(operator),
             "createdAt": record.created_at.isoformat() + "Z" if record.created_at else "",
         })
     for row in db.query(models.SnReplacement).filter_by(unit_id=unit.id).all():
+        station = str(row.station or "").strip()
+        operator = str(row.operator or "").strip()
         items.append({
-            "kind": "replace", "station": row.station or "", "result": "replace",
-            "failCode": "", "operator": row.operator or "",
+            "kind": "replace", "station": station, "stationName": station_name(station),
+            "result": "replace",
+            "failCode": "", "failName": "",
+            "operator": operator, "operatorName": operator_name(operator),
             "oldSn": row.old_sn, "newSn": row.new_sn, "reason": row.reason or "",
             "createdAt": row.created_at.isoformat() + "Z" if row.created_at else "",
         })

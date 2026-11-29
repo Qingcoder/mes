@@ -161,9 +161,27 @@
           <div class="relation-block">
             <div class="section-head"><b>关联对象</b><span class="mini">与其他模块自动同步</span></div>
             <div class="relation-grid">
-              <label>关联站点<select v-model="form.relatedStations" multiple><option v-for="item in relationOptions.stations" :key="'s-' + item.code" :value="item.code">{{ item.code }} · {{ item.name }}</option></select></label>
-              <label>关联产品<select v-model="form.relatedProducts" multiple><option v-for="item in relationOptions.products" :key="'p-' + item.code" :value="item.code">{{ item.code }} · {{ item.name }}</option></select></label>
-              <label>关联设备<select v-model="form.relatedEquipment" multiple><option v-for="item in relationOptions.equipment" :key="'e-' + item.code" :value="item.code">{{ item.code }} · {{ item.name }}</option></select></label>
+              <div v-for="group in relationGroups" :key="group.key" class="relation-card">
+                <div class="relation-head">
+                  <b>{{ group.label }}</b>
+                  <span>已选 {{ (form[group.key] || []).length }}/{{ group.items.length }}</span>
+                </div>
+                <div class="relation-actions">
+                  <button type="button" @click="toggleAllRelations(group, true)">全选</button>
+                  <button type="button" @click="toggleAllRelations(group, false)">清空</button>
+                </div>
+                <div class="relation-items">
+                  <label v-for="item in group.items" :key="group.key + item.code" :class="{ active: relationSelected(group.key, item.code) }">
+                    <input
+                      type="checkbox"
+                      :checked="relationSelected(group.key, item.code)"
+                      @change="toggleRelation(group.key, item.code, ($event.target as HTMLInputElement).checked)"
+                    />
+                    <span>{{ item.name || item.code }}（{{ item.code }}）</span>
+                  </label>
+                  <span v-if="!group.items.length" class="mini">暂无可选项</span>
+                </div>
+              </div>
             </div>
           </div>
           <div class="field"><label>备注</label><textarea v-model="form.notes" rows="2" /></div>
@@ -729,6 +747,23 @@ function relationText(items: any[]) {
   if (!Array.isArray(items) || !items.length) return '—'
   return items.map(item => item?.name || item?.code || '').filter(Boolean).join('、')
 }
+const relationGroups = computed(() => [
+  { key: 'relatedStations', label: '关联站点', items: relationOptions.stations || [] },
+  { key: 'relatedProducts', label: '关联产品', items: relationOptions.products || [] },
+  { key: 'relatedEquipment', label: '关联设备', items: relationOptions.equipment || [] },
+])
+function relationSelected(key: string, code: string) {
+  return (form.value[key] || []).includes(code)
+}
+function toggleRelation(key: string, code: string, checked: boolean) {
+  const next = new Set(form.value[key] || [])
+  if (checked) next.add(code)
+  else next.delete(code)
+  form.value[key] = Array.from(next)
+}
+function toggleAllRelations(group: any, checked: boolean) {
+  form.value[group.key] = checked ? group.items.map((item: any) => item.code) : []
+}
 async function renderQr() {
   if (!qrPerson.value) return
   let origin = window.location.origin
@@ -1046,7 +1081,18 @@ th { color: var(--muted); font-weight: 600; }
 .btn.sm { padding: 5px 10px; font-size: 12px; }
 .relation-block { border: 1px solid var(--line); border-radius: 7px; padding: 8px 10px; margin-top: 10px; }
 .relation-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.relation-grid select { width: 100%; min-height: 76px; }
-@media (max-width: 900px) { .person-layout { grid-template-columns: 1fr; } }
+.relation-card { border: 1px solid var(--line); border-radius: 8px; padding: 8px; min-width: 0; }
+.relation-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.relation-head b { font-size: 12px; color: #242629; }
+.relation-head span { font-size: 10px; color: var(--muted); white-space: nowrap; }
+.relation-actions { display: flex; gap: 8px; margin: 6px 0; }
+.relation-actions button { border: 0; background: transparent; color: var(--red); font-size: 10px; cursor: pointer; padding: 0; }
+.relation-items { display: grid; gap: 4px; max-height: 132px; overflow: auto; }
+.relation-items label { display: flex; align-items: flex-start; gap: 6px; padding: 5px 6px; border-radius: 6px; font-size: 11px; color: #4A4E52; line-height: 1.45; cursor: pointer; }
+.relation-items label:hover { background: #F7F8FA; }
+.relation-items label.active { background: #FDECEA; color: #B22A36; }
+.relation-items input { width: 13px; height: 13px; margin-top: 1px; accent-color: var(--red); flex: none; }
+.relation-items span { word-break: break-all; }
+@media (max-width: 900px) { .person-layout { grid-template-columns: 1fr; } .relation-grid { grid-template-columns: 1fr; } }
 @media (max-width: 768px) { .head { flex-direction: column; } .grid2 { grid-template-columns: 1fr; } .module-perm-grid, .detail-perm-grid { grid-template-columns: 1fr; } }
 </style>

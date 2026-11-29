@@ -6,7 +6,7 @@ import os
 import re
 import socket
 from contextlib import asynccontextmanager
-from datetime import datetime, timedelta
+from datetime import datetime
 from typing import Any, Dict, List
 
 from fastapi import FastAPI, HTTPException, Depends, Header
@@ -268,30 +268,8 @@ def seed(db: Session):
             ("BRACKET", "三代遥操-支架板"),
         ]:
             db.add(models.Product(code=code, name=name))
-    if db.query(models.Ncr).count() == 0:
-        now = datetime.utcnow()
-        status_plan = [("open", 5), ("rework", 2), ("scrap", 1), ("closed", 12)]
-        station_plan = ["AS-02 装配站", "QC-01 检验站", "AS-01 上料站"]
-        fail_plan = ["NG-02 装配偏位", "NG-07 外观磕碰", "NG-11 外观划伤"]
-        seq = 0
-        for status, count in status_plan:
-            for _ in range(count):
-                seq += 1
-                first_open = status == "open" and seq == 1
-                db.add(models.Ncr(
-                    ncr_no=f"NCR-20261128-{seq:03d}",
-                    sn=f"DAP93226AS{seq:05d}D",
-                    wo_id=None,
-                    station=station_plan[seq % len(station_plan)],
-                    fail_code=fail_plan[seq % len(fail_plan)],
-                    status=status,
-                    disposition="rework" if status == "rework" else ("scrap" if status == "scrap" else ""),
-                    note="装配位偏左约 0.8mm，夹爪配合不到位，需返修重新对位。" if first_open else "",
-                    operator="张三" if seq % 2 else "李四",
-                    reviewer="待分配" if status in ("open", "rework") else "王五",
-                    created_at=now - timedelta(hours=seq * 2),
-                    closed_at=now - timedelta(hours=seq * 2 - 1) if status == "closed" else None,
-                ))
+    # 清理早期演示不良单，避免设计稿与真实账号、站点、不良码口径冲突。
+    db.query(models.Ncr).filter(models.Ncr.ncr_no.like("NCR-20261128-%")).delete(synchronize_session=False)
     db.commit()
 
 

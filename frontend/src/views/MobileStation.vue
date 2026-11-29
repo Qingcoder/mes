@@ -6,41 +6,27 @@
       <button class="m-user" type="button" aria-label="个人资料" @click="profileOpen = true">{{ user?.avatar || (user?.name || user?.username || '操')[0] }}</button>
     </header>
     <div class="m-meta">
-      {{ displayName }} · 今日已收 {{ stats.received }} · 待测 {{ stats.pending }} · 通过 {{ stats.passed }} · 不良 {{ stats.failed }}
+      {{ displayName }} · {{ woLabel || '未分配工单' }} · {{ productLabel || '未分配产品' }}
     </div>
 
     <div class="m-body">
-      <div class="m-brand">
-        <svg viewBox="0 0 24 25" aria-hidden="true">
-          <rect width="24" height="25" rx="7" fill="#E61736" />
-          <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
-        </svg>
-        <div><b>戴盟</b><b>机器人</b></div>
-      </div>
-
       <section class="m-card">
-        <h2>扫描或输入序列号</h2>
-        <div class="m-sn-row" :class="{ invalid: sn.length > 0 && !snValid }">
+        <h2>扫码录入序列号</h2>
+        <p class="m-sub">支持扫码枪、相机扫码或手动输入，空格 / 横杠自动去除</p>
+        <div class="m-sn-row">
           <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M2 8h2M2 12h2M2 16h2M20 8h2M20 12h2M20 16h2" stroke="currentColor" stroke-width="1.5"/></svg>
-          <input v-model="sn" placeholder="请输入或扫码序列号" @keyup.enter="validate" />
+          <input ref="snInput" v-model="sn" placeholder="请输入或扫码序列号" @keyup.enter="validate" />
           <button type="button" class="m-sn-btn" aria-label="扫描序列号" @click="scanTarget = 'main'; scanner?.open()">
             <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg>
           </button>
-          <button type="button" class="m-sn-confirm" :disabled="!sn.trim() || saving" @click="validate">查询</button>
         </div>
-        <p class="m-input-hint" :class="{ ok: snValid, bad: sn.length > 0 && !snValid }">
-          {{ sn.length === 0 ? '支持扫码枪、相机扫码或手动输入；空格/横杠会自动去除' : (snValid ? '格式正确，可执行查询' : `序列号应为 16 位字母或数字，当前 ${sn.length} 位`) }}
-        </p>
         <div class="m-scan-btns">
-          <button type="button" class="primary" @click="scanTarget = 'main'; scanner?.open()">
-            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg>扫码
-          </button>
-          <button type="button" @click="scanTarget = 'main'; scanner?.open(true)">
-            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12.5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 6l1.5-2h5L16 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>相册识别
-          </button>
+          <button type="button" @click="scanTarget = 'main'; scanner?.open(true)">相册识别</button>
+          <button type="button" @click="manualEntry">手动输入</button>
         </div>
-        <p v-if="successMsg" class="m-ok">✓ {{ successMsg }}</p>
-        <p v-if="errorMsg" class="m-fail">! 序列号校验未通过<br /><small>{{ errorMsg }}</small></p>
+        <p v-if="errorMsg" class="m-input-hint bad">{{ errorMsg }}</p>
+        <p v-else-if="successMsg" class="m-input-hint ok">✓ {{ successMsg }}</p>
+        <p v-else class="m-input-hint">回车或扫码后自动查询，请核对录入内容</p>
       </section>
 
       <section v-if="branch === 'new'" class="m-card m-create">
@@ -88,7 +74,15 @@
         </div>
         <details class="m-history">
           <summary>过站记录（{{ (current.history || []).length }}）</summary>
-          <p v-for="(h, i) in current.history" :key="i">{{ h.station }} · {{ h.result }} · {{ shortTime(h.createdAt) }}</p>
+          <div v-for="(h, i) in current.history" :key="i" class="m-history-row">
+            <div class="m-history-title">
+              <b>{{ historyStation(h) }}</b>
+              <span class="m-result" :class="h.result">{{ resultText(h.result) }}</span>
+            </div>
+            <div class="m-history-sub">{{ shortTime(h.createdAt) }} · {{ historyOperator(h) }}</div>
+            <div v-if="h.failCode" class="m-history-sub">不良：{{ historyFail(h) }}</div>
+            <div v-if="h.kind === 'replace'" class="m-history-sub">换标：{{ h.oldSn }} → {{ h.newSn }} · {{ h.reason || '—' }}</div>
+          </div>
           <p v-if="!(current.history || []).length">暂无履历</p>
         </details>
       </section>
@@ -104,12 +98,24 @@
 
       <section class="m-card">
         <h2>工序流程</h2>
-        <div class="m-flow-line">
-          <span v-for="(step, index) in flow" :key="step.code" :class="{ current: step.code === stationCode, done: index < currentIndex }">
-            {{ step.code }} {{ step.name }}
-          </span>
+        <div class="m-flow-timeline">
+          <div
+            v-for="(step, index) in flow"
+            :key="step.code"
+            class="m-flow-node"
+            :class="{ current: step.code === stationCode, done: index < currentIndex }"
+          >
+            <i></i>
+            <div>
+              <b>{{ step.name }} {{ step.code }}</b>
+              <small>{{ step.code === stationCode ? '当前站点' : (index < currentIndex ? '已通过' : '待过站') }}</small>
+            </div>
+          </div>
+          <div class="m-flow-node repair">
+            <i>工</i>
+            <div><b>{{ repair?.name || '维修站' }} {{ repair?.code || 'R100' }}</b><small>维修处理</small></div>
+          </div>
         </div>
-        <p class="m-repair">↳ {{ repair?.code || 'R100' }} {{ repair?.name || '维修站' }}</p>
       </section>
     </div>
 
@@ -183,6 +189,8 @@ const user = getUser()
 const stationCode = String(route.params.code || 'OP10')
 const operator = ref('')
 const operatorName = ref('')
+const woInfo = ref<any>(null)
+const snInput = ref<HTMLInputElement | null>(null)
 const profileOpen = ref(false)
 const flow = ref<{ code: string; name: string }[]>([])
 const products = ref<{ code: string; name: string }[]>([])
@@ -215,8 +223,27 @@ const stationLabel = computed(() => {
 })
 const currentIndex = computed(() => Math.max(0, flow.value.findIndex(item => item.code === stationCode)))
 const displayName = computed(() => operatorName.value || user?.name || operator.value || user?.username || '—')
+const woLabel = computed(() => String(woInfo.value?.wo_no || ''))
+const productLabel = computed(() => String(woInfo.value?.product || ''))
 const normalizedSn = computed(() => String(sn.value || '').normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase())
 const snValid = computed(() => /^[A-Z0-9]{16}$/.test(normalizedSn.value))
+
+const RESULT_LABELS: Record<string, string> = {
+  receive: '收货建档', pass: '通过', fail: '不良', rework: '返修', replace: '换标', skip: '跳过',
+}
+const STATE_LABELS: Record<string, string> = {
+  pending: '待过站', passed: '已通过', station_done: '已通过', completed: '已完工',
+  failed: '不良', fail: '不良', rework: '维修中', hold: '待处理', packed: '已装箱',
+}
+function resultText(value: string) { return RESULT_LABELS[value] || value || '—' }
+function stateText(value: string) { return STATE_LABELS[value] || value || '—' }
+function historyStation(item: any) { return item?.stationName || item?.station || '' }
+function historyOperator(item: any) { return item?.operatorName || item?.operator || '' }
+function historyFail(item: any) { return item?.failName || item?.failCode || '' }
+function manualEntry() {
+  snInput.value?.focus()
+  successMsg.value = '请直接输入序列号，回车查询'
+}
 
 function shortTime(value?: string) {
   if (!value) return '—'
@@ -241,6 +268,7 @@ async function loadContext() {
     const ctx: any = await api.firstStationContext()
     operator.value = ctx.operator || ''
     operatorName.value = ctx.operator_name || user?.name || ctx.operator || ''
+    woInfo.value = ctx.wo || null
     flow.value = ctx.flow || []
     products.value = ctx.products || []
     repair.value = ctx.repair || null
@@ -251,12 +279,13 @@ async function loadContext() {
   } catch (e: any) { setError(e, '站点信息加载失败') }
 }
 async function validate() {
-  const code = normalizedSn.value
-  sn.value = code
+  const raw = String(sn.value || '').trim()
+  const code = raw.normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
   errorMsg.value = ''; successMsg.value = ''
-  if (!code) return
-  if (!snValid.value) {
-    errorMsg.value = `序列号格式不正确：应为 16 位字母或数字，当前 ${code.length} 位。请去掉空格、横杠后重试。`
+  if (!raw) return
+  if (!/^[A-Z0-9]{16}$/.test(code)) {
+    branch.value = ''; current.value = null
+    errorMsg.value = `序列号格式不正确：应为 16 位字母或数字，当前 ${code.length} 位。请核对后修改或重新扫码。`
     return
   }
   saving.value = true
@@ -268,8 +297,10 @@ async function validate() {
     if (result.branch === 'new') successMsg.value = '未建档新件，请核对型号与批次'
     if (result.branch === 'existing') successMsg.value = '序列号校验通过，档案匹配'
     if (result.branch === 'replace') successMsg.value = '命中旧标，请换标后继续'
-  } catch (e: any) { clearBranch(); setError(e, '序列号校验失败') }
-  finally { saving.value = false }
+  } catch (e: any) {
+    branch.value = ''; current.value = null
+    setError(e, '序列号校验失败')
+  } finally { saving.value = false }
 }
 async function createUnit() {
   saving.value = true
@@ -311,18 +342,21 @@ async function submitNcr() {
   finally { saving.value = false }
 }
 async function onScan(payload: { text: string }) {
-  const code = String(payload.text || '').normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
-  if (!code) return
+  const raw = String(payload.text || '').trim()
+  if (!raw) return
+  const upper = raw.toUpperCase()
   if (scanTarget.value === 'replace') {
-    replaceNewSn.value = code
+    replaceNewSn.value = raw
     return
   }
-  if (code === 'PASS' || code.startsWith('PASS:')) {
+  if (upper === 'PASS' || upper.startsWith('PASS:')) {
     if (branch.value === 'existing') await pass()
     else errorMsg.value = '请先扫描序列号，再扫通过码'
     return
   }
-  sn.value = code
+  sn.value = raw
+  errorMsg.value = ''
+  successMsg.value = '已识别条码，请核对后点击查询'
   await validate()
 }
 onMounted(loadContext)
@@ -331,88 +365,100 @@ onMounted(loadContext)
 <style scoped>
 .m-station { max-width: 430px; min-height: 100vh; margin: 0 auto; background: #F4F5F7; padding-bottom: 96px; }
 .m-head { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #fff; border-bottom: 1px solid #ECEEF0; position: sticky; top: 0; z-index: 5; }
-.m-head b { font-size: 16px; color: #242629; }
-.m-back { border: 0; background: transparent; font-size: 28px; color: #242629; cursor: pointer; line-height: 1; }
-.m-user { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; font-size: 13px; cursor: pointer; }
-.m-meta { font-size: 12px; color: #6B7076; padding: 12px 18px; line-height: 1.6; }
+.m-head b { font-size: 17px; color: #2B2E31; font-weight: 600; }
+.m-back { border: 0; background: transparent; font-size: 26px; color: #2B2E31; cursor: pointer; line-height: 1; }
+.m-user { width: 32px; height: 32px; border: 0; border-radius: 50%; background: #E8EAED; color: #484B4E; display: grid; place-items: center; font-weight: 700; font-size: 13px; cursor: pointer; }
+.m-meta { font-size: 12px; color: #8C9199; padding: 10px 18px 2px; line-height: 1.6; }
 .m-body { padding: 0 18px; display: grid; gap: 14px; }
-.m-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; }
-.m-brand svg { width: 34px; height: 36px; }
-.m-brand div { display: flex; flex-direction: column; line-height: 1.05; }
-.m-brand b { font-size: 14px; font-weight: 800; color: #3A3D40; }
-.m-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(20,24,31,.05); }
-.m-card h2 { font-size: 16px; color: #242629; margin-bottom: 14px; }
-.m-sn-row { display: flex; align-items: center; gap: 8px; border: 1px solid #E6E8EB; border-radius: 10px; padding: 5px 6px 5px 10px; background: #F8F9FA; }
-.m-sn-row.invalid { border-color: #E61736; background: #FFF7F6; }
-.m-icon { width: 20px; height: 20px; flex: none; }
-.m-barcode { color: #D81E2E; }
-.m-sn-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 16px; background: transparent; font-family: Consolas, Menlo, monospace; }
-.m-sn-confirm { border: 0; border-radius: 7px; background: #242629; color: #fff; padding: 0 12px; height: 36px; font-size: 13px; cursor: pointer; }
-.m-sn-confirm:disabled { opacity: .45; cursor: not-allowed; }
-.m-input-hint { margin-top: 7px; font-size: 11px; color: #8C9199; }
+.m-sub { font-size: 12px; color: #8C9199; margin: -8px 0 14px; }
+.m-card { background: #fff; border-radius: 16px; padding: 18px; box-shadow: 0 2px 10px rgba(20,24,31,.05); }
+.m-card h2 { font-size: 16px; color: #2B2E31; margin-bottom: 14px; font-weight: 600; }
+.m-sn-row { display: flex; align-items: center; gap: 8px; border: 1px solid #E6E8EB; border-radius: 10px; padding: 4px 5px 4px 12px; background: #fff; height: 48px; }
+.m-sn-row:focus-within { border-color: #E61736; background: rgba(253,236,234,.5); }
+.m-icon { width: 20px; height: 20px; flex: none; color: #8C9199; }
+.m-sn-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 17px; background: transparent; font-family: Consolas, Menlo, monospace; color: #2B2E31; }
+.m-input-hint { margin-top: 8px; font-size: 11px; color: #8C9199; line-height: 1.6; }
 .m-input-hint.ok { color: #1A7A4C; }
 .m-input-hint.bad { color: #E61736; }
-.m-sn-btn { width: 40px; height: 38px; border: 0; border-radius: 7px; background: #D81E2E; color: #fff; font-size: 18px; cursor: pointer; }
+.m-sn-btn { width: 40px; height: 40px; border: 0; border-radius: 10px; background: #E61736; color: #fff; display: grid; place-items: center; cursor: pointer; }
+.m-sn-btn .m-icon { color: #fff; }
 .m-scan-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.m-scan-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border: 1px solid #E61736; border-radius: 9px; background: #fff; color: #D81E2E; font-size: 14px; font-weight: 600; cursor: pointer; }
-.m-scan-btns button.primary { background: #E61736; border-color: #E61736; color: #fff; }
+.m-scan-btns button { height: 42px; border: 1px solid #E61736; border-radius: 10px; background: #fff; color: #E61736; font-size: 13px; font-weight: 600; cursor: pointer; font-family: inherit; }
 .m-ok { margin-top: 12px; padding: 10px; border-radius: 8px; background: #E8F4EE; color: #1A7A4C; font-size: 13px; }
 .m-ok.silent { margin-top: 0; }
-.m-fail { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #D81E2E; font-size: 14px; font-weight: 700; line-height: 1.6; }
+.m-fail { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #E61736; font-size: 14px; font-weight: 700; line-height: 1.6; }
 .m-fail small { font-weight: 400; font-size: 12px; }
 .m-notice { background: #FFF3E2; color: #C77700; border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 16px; }
 .m-create label:not(.m-radio) { display: block; font-size: 13px; color: #33373A; font-weight: 600; margin: 12px 0 6px; }
 .m-create input, .m-create select, .m-create textarea { width: 100%; border: 1px solid #DCDFE3; border-radius: 8px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
 .m-create textarea { min-height: 72px; }
 .m-readonly { background: #F4F5F7; color: #6B7076; }
-.m-hint { display: block; font-size: 11px; color: #9A9EA3; margin-top: 4px; }
+.m-hint { display: block; font-size: 11px; color: #8C9199; margin-top: 4px; }
 .m-card-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .m-btn { height: 48px; border-radius: 10px; font-size: 15px; font-weight: 700; cursor: pointer; border: 0; }
-.m-btn.primary { background: #D81E2E; color: #fff; }
+.m-btn.primary { background: #E61736; color: #fff; }
 .m-btn.cancel { background: #fff; border: 1px solid #DDE0E4; color: #4A4E52; }
 .m-btn.full { width: 100%; }
 .m-btn:disabled { opacity: .45; cursor: not-allowed; }
 .m-current-title { display: flex; align-items: center; gap: 8px; }
-.m-current-title i { width: 8px; height: 8px; border-radius: 50%; background: #D81E2E; }
-.m-sn-value { font-size: 24px; font-weight: 700; color: #242629; margin: 8px 0 16px; word-break: break-all; }
+.m-current-title i { width: 8px; height: 8px; border-radius: 50%; background: #E61736; }
+.m-sn-value { font-size: 24px; font-weight: 700; color: #2B2E31; margin: 8px 0 16px; word-break: break-all; }
 .m-kv { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; padding-bottom: 14px; border-bottom: 1px solid #ECEEF0; }
-.m-kv label { display: block; font-size: 12px; color: #9A9EA3; margin-bottom: 4px; }
-.m-kv b { font-size: 13px; color: #242629; }
+.m-kv label { display: block; font-size: 12px; color: #8C9199; margin-bottom: 4px; }
+.m-kv b { font-size: 13px; color: #2B2E31; }
 .m-tag { display: inline-block; padding: 2px 8px; border-radius: 10px; background: #FFF3E2; color: #C77700; font-size: 12px; }
 .m-history { margin-top: 12px; }
 .m-history summary { cursor: pointer; font-size: 13px; color: #6B7076; }
 .m-history p { font-size: 12px; color: #8B8F94; padding: 6px 0; border-bottom: 1px solid #F3F4F6; }
+.m-history-row { padding: 9px 0 9px 10px; border-left: 3px solid #E6E8EB; border-bottom: 1px solid #F3F4F6; }
+.m-history-title { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.m-history-title b { font-size: 13px; color: #2B2E31; font-weight: 600; }
+.m-result { padding: 2px 8px; border-radius: 10px; background: #F0F2F5; color: #484B4E; font-size: 11px; }
+.m-result.pass { background: #E8F4EE; color: #1A7A4C; }
+.m-result.receive { background: #EAF1FA; color: #2B6CB0; }
+.m-result.fail { background: #FDECEA; color: #E61736; }
+.m-result.rework { background: #FFF3E2; color: #C77700; }
+.m-history-sub { margin-top: 4px; font-size: 11px; color: #8C9199; line-height: 1.5; }
 .m-empty-sn { text-align: center; padding: 26px 0 18px; }
 .m-empty-sn > span { display: inline-grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: #E8EAED; color: #B7BBC0; font-weight: 700; }
 .m-empty-sn p { margin-top: 12px; font-size: 14px; color: #6B7076; }
-.m-empty-sn small { font-size: 12px; color: #9A9EA3; }
-.m-flow-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.m-flow-line span { padding: 6px 8px; border-radius: 7px; background: #F4F5F7; color: #8B8F94; font-size: 11px; }
-.m-flow-line span.current { background: #FDECEA; color: #D81E2E; font-weight: 700; }
-.m-flow-line span.done { background: #E8F4EE; color: #1A7A4C; }
-.m-repair { margin-top: 12px; font-size: 12px; color: #9A9EA3; text-align: right; }
+.m-empty-sn small { font-size: 12px; color: #8C9199; }
+.m-flow-timeline { display: grid; }
+.m-flow-node { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 8px 10px; border-radius: 10px; }
+.m-flow-node::before { content: ''; position: absolute; left: 20px; top: 0; bottom: 0; width: 2px; background: #E6E8EB; }
+.m-flow-node:first-child::before { top: 50%; }
+.m-flow-node:last-child::before { bottom: 50%; }
+.m-flow-node > i { position: relative; z-index: 1; width: 22px; height: 22px; flex: none; border-radius: 50%; background: #fff; border: 3px solid #E6E8EB; display: grid; place-items: center; font-style: normal; font-size: 10px; color: #8C9199; }
+.m-flow-node > div { display: flex; flex-direction: column; gap: 3px; }
+.m-flow-node b { font-size: 13px; color: #484B4E; font-weight: 600; }
+.m-flow-node small { font-size: 11px; color: #8C9199; }
+.m-flow-node.done > i { border-color: #1A7A4C; background: #1A7A4C; }
+.m-flow-node.current { background: #FFF3E2; }
+.m-flow-node.current > i { border-color: #C77700; }
+.m-flow-node.current b, .m-flow-node.current small { color: #C77700; }
+.m-flow-node.repair > i { border-color: #8C9199; }
 .m-actions { position: fixed; left: 50%; transform: translateX(-50%); bottom: 0; width: min(430px, 100%); display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 12px 18px 20px; background: #fff; border-top: 1px solid #ECEEF0; }
-.m-btn.pass { background: #D81E2E; color: #fff; }
-.m-btn.fail { background: #fff; border: 1px solid #D81E2E; color: #D81E2E; }
+.m-btn.pass { background: #E61736; color: #fff; }
+.m-btn.fail { background: #fff; border: 1px solid #E61736; color: #E61736; }
 .m-mask { position: fixed; inset: 0; background: rgba(20,24,31,.45); display: flex; align-items: flex-end; justify-content: center; z-index: 20; }
 .m-sheet { width: min(430px, 100%); background: #fff; border-radius: 18px 18px 0 0; padding: 20px 18px 24px; max-height: 88vh; overflow: auto; }
 .m-sheet-head { display: flex; align-items: center; justify-content: space-between; }
-.m-sheet-head b { font-size: 18px; color: #242629; }
+.m-sheet-head b { font-size: 18px; color: #2B2E31; }
 .m-sheet-head button { border: 0; background: transparent; color: #8B8F94; font-size: 17px; cursor: pointer; }
 .m-sheet > label:not(.m-code):not(.m-radio) { display: block; font-size: 13px; color: #33373A; font-weight: 600; margin: 14px 0 8px; }
 .m-old-card { border: 1px solid #E8EAED; border-radius: 10px; padding: 12px; display: grid; gap: 4px; margin-top: 12px; }
-.m-old-card b { font-size: 18px; color: #242629; }
+.m-old-card b { font-size: 18px; color: #2B2E31; }
 .m-new-row { display: flex; gap: 8px; }
 .m-new-row input { flex: 1; border: 1px solid #DCDFE3; border-radius: 8px; padding: 10px 12px; font-size: 14px; }
-.m-new-row button { width: 44px; border: 0; border-radius: 8px; background: #D81E2E; color: #fff; font-size: 18px; cursor: pointer; }
+.m-new-row button { width: 44px; border: 0; border-radius: 8px; background: #E61736; color: #fff; font-size: 18px; cursor: pointer; }
 .m-radio, .m-code { display: flex; align-items: center; gap: 10px; border: 1px solid #E3E5E8; border-radius: 9px; padding: 10px 12px; margin-bottom: 8px; font-size: 13px; color: #4A4E52; cursor: pointer; }
-.m-radio.active, .m-code.active { border-color: #D81E2E; background: #FFF7F6; color: #D81E2E; }
-.m-radio input, .m-code input { accent-color: #D81E2E; }
-.m-code span { margin-left: auto; color: #D81E2E; font-weight: 700; }
+.m-radio.active, .m-code.active { border-color: #E61736; background: #FFF7F6; color: #E61736; }
+.m-radio input, .m-code input { accent-color: #E61736; }
+.m-code span { margin-left: auto; color: #E61736; font-weight: 700; }
 .m-sheet textarea { width: 100%; min-height: 82px; border: 1px solid #DCDFE3; border-radius: 9px; padding: 10px 12px; font-size: 14px; font-family: inherit; }
-.m-counter { display: block; text-align: right; font-size: 11px; color: #9A9EA3; }
+.m-counter { display: block; text-align: right; font-size: 11px; color: #8C9199; }
 .m-sheet-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
 .m-sheet-sn { font-size: 13px; color: #6B7076; margin-top: 12px; }
-.m-sheet-sn b { color: #242629; }
-.m-sheet-sn span { margin-left: 8px; padding: 2px 7px; border-radius: 8px; background: #FDECEA; color: #D81E2E; font-size: 11px; }
+.m-sheet-sn b { color: #2B2E31; }
+.m-sheet-sn span { margin-left: 8px; padding: 2px 7px; border-radius: 8px; background: #FDECEA; color: #E61736; font-size: 11px; }
 </style>
