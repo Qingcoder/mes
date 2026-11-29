@@ -71,8 +71,9 @@ echo [4/4] Starting backend on :8007 ...
 echo.
 set "LANIP="
 for /f "delims=" %%i in ('powershell -NoProfile -Command "(Get-NetIPAddress -AddressFamily IPv4 | Where-Object {$_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*'} | Select-Object -First 1).IPAddress"') do set "LANIP=%%i"
-echo   PC login   : http://127.0.0.1:8007/login
-if defined LANIP (echo   Phone login: http://%LANIP%:8007/login) else (echo   Phone login: use PC LAN IP :8007/login)
+echo   PC login    : http://127.0.0.1:8007/login
+if defined LANIP (echo   Phone camera: https://%LANIP%:8443/m/login) else (echo   Phone camera: https://电脑局域网IP:8443/m/login)
+echo   Phone normal: http://%LANIP%:8007/login
 echo.
 cd /d "%~dp0backend"
 "%VPY%" -m uvicorn app.main:app --host 0.0.0.0 --port 8007

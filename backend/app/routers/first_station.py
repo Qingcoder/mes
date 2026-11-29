@@ -116,7 +116,11 @@ def _wo_info(db: Session, wo_id: Any) -> Dict[str, Any]:
 
 def _unit_out(db: Session, unit: models.Unit) -> Dict[str, Any]:
     info = _wo_info(db, unit.wo_id)
-    state_map = {"pending": "待测试", "passed": "已通过", "station_done": "已通过", "failed": "不良", "rework": "维修中", "packed": "已装箱"}
+    state_map = {
+        "pending": "待过站", "passed": "已通过", "station_done": "已通过",
+        "completed": "已完工", "failed": "不良", "fail": "不良",
+        "rework": "维修中", "hold": "待处理", "packed": "已装箱",
+    }
     return {
         "sn": unit.sn,
         "state": unit.state,
