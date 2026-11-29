@@ -5,7 +5,7 @@
         <div class="scanner-viewport" :class="hintTone" @click="focusOnTap">
           <video ref="videoEl" playsinline muted autoplay></video>
           <div class="scanner-shade"></div>
-          <div class="scanner-frame">
+          <div ref="frameEl" class="scanner-frame">
             <i class="corner tl"></i><i class="corner tr"></i>
             <i class="corner bl"></i><i class="corner br"></i>
             <i class="scan-line"></i>
@@ -49,6 +49,7 @@
 import { nextTick, onUnmounted, ref } from 'vue'
 import { BarcodeFormat, BrowserMultiFormatReader } from '@zxing/browser'
 import { DecodeHintType } from '@zxing/library'
+import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 
 const emit = defineEmits<{
   (e: 'result', payload: { text: string; format: string }): void
@@ -57,6 +58,7 @@ const emit = defineEmits<{
 
 const visible = ref(false)
 const videoEl = ref<HTMLVideoElement | null>(null)
+const frameEl = ref<HTMLElement | null>(null)
 const hint = ref('正在启动相机…')
 const hintTone = ref<'default' | 'scanning' | 'success' | 'error'>('scanning')
 const error = ref('')
@@ -70,11 +72,13 @@ const manualValue = ref('')
 const diagnostic = ref('')
 
 let reader: BrowserMultiFormatReader | null = null
-let controls: any = null
 let stream: MediaStream | null = null
+let scanTimer = 0
+let decoding = false
 let misses = 0
 let decoded = false
-let preferAlbum = false
+let lastText = ''
+let lastAt = 0
 
 const SUPPORTED_FORMATS = [
   BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
@@ -82,6 +86,26 @@ const SUPPORTED_FORMATS = [
   BarcodeFormat.UPC_A, BarcodeFormat.QR_CODE, BarcodeFormat.DATA_MATRIX,
   BarcodeFormat.PDF_417, BarcodeFormat.AZTEC,
 ]
+const NATIVE_FORMATS = [
+  'code_128', 'code_39', 'code_93', 'codabar', 'itf',
+  'ean_13', 'upc_a', 'qr_code', 'data_matrix', 'pdf417', 'aztec',
+]
+
+prepareZXingModule({
+  overrides: {
+    locateFile: (path: string, prefix: string) =>
+      path.endsWith('.wasm') ? `${import.meta.env.BASE_URL}zxing_reader.wasm` : `${prefix}${path}`,
+  } as any,
+})
+
+const WASM_OPTIONS = {
+  tryHarder: true,
+  tryRotate: true,
+  tryInvert: true,
+  tryDownscale: true,
+  formats: ['AllReadable'],
+  maxNumberOfSymbols: 1,
+} as any
 
 function decodeHints(): Map<DecodeHintType, any> {
   return new Map([
@@ -96,14 +120,25 @@ function completeScan(text: string, format: string) {
   try { navigator.vibrate?.(60) } catch { /* 不支持振动时忽略 */ }
   hint.value = '识别成功'
   hintTone.value = 'success'
+  diagnostic.value = `引擎：${format}`
   emit('result', { text, format })
   window.setTimeout(close, 120)
+}
+
+function acceptHit(hit: { text: string; format: string } | null) {
+  if (!hit || decoded || !hit.text) return false
+  const now = Date.now()
+  if (hit.text === lastText && now - lastAt < 1000) return false
+  lastText = hit.text; lastAt = now
+  decoded = true
+  completeScan(hit.text, hit.format)
+  return true
 }
 
 function gradedHint(count: number): string {
   if (count < 25) return '正在识别，请对准条码…'
   if (count < 60) return '识别困难：请保持画面稳定，标签放平，必要时开启闪光'
-  return '仍未识别：请检查光线、距离（10–20cm）与标签是否污损'
+  return '仍未识别：可点“拍照识别”做高清识别，或手动输入'
 }
 
 function describeCameraError(e: any): string {
@@ -120,12 +155,152 @@ function describeCameraError(e: any): string {
   return '摄像头启动失败：' + (e?.message || '请检查浏览器权限')
 }
 
+let nativeDetector: any = null
+function getNativeDetector() {
+  const Ctor = (window as any).BarcodeDetector
+  if (!Ctor) return null
+  if (!nativeDetector) {
+    try { nativeDetector = new Ctor({ formats: NATIVE_FORMATS }) }
+    catch { try { nativeDetector = new Ctor() } catch { nativeDetector = null } }
+  }
+  return nativeDetector
+}
+
+async function decodeWithNative(source: CanvasImageSource): Promise<{ text: string; format: string } | null> {
+  const detector = getNativeDetector()
+  if (!detector) return null
+  try {
+    const codes = await detector.detect(source)
+    const hit = codes?.[0]
+    if (hit?.rawValue) return { text: String(hit.rawValue), format: String(hit.format || '原生识别') }
+  } catch { /* 设备不支持该格式时回退 WASM */ }
+  return null
+}
+
+async function decodeWithWasm(canvas: HTMLCanvasElement): Promise<{ text: string; format: string } | null> {
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true })
+    if (!ctx) return null
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    const results: any[] = await readBarcodes(imageData, WASM_OPTIONS)
+    const hit = results?.[0]
+    if (hit?.text) return { text: String(hit.text), format: String(hit.format || 'WASM识别') }
+  } catch { /* WASM 解码失败，继续下一档 */ }
+  return null
+}
+
+async function decodeWithJs(canvas: HTMLCanvasElement): Promise<{ text: string; format: string } | null> {
+  try {
+    if (!reader) reader = new BrowserMultiFormatReader(decodeHints())
+    const result: any = await reader.decodeFromImageUrl(canvas.toDataURL('image/jpeg', 0.92))
+    const text = result?.getText?.()
+    if (text) return { text: String(text), format: String(result.getBarcodeFormat?.() || '条码') }
+  } catch { /* JS ZXing 兜底失败 */ }
+  return null
+}
+
+function enhance(data: ImageData, binary = false) {
+  const pixels = data.data
+  for (let i = 0; i < pixels.length; i += 4) {
+    const gray = Math.round(pixels[i] * 0.299 + pixels[i + 1] * 0.587 + pixels[i + 2] * 0.114)
+    const value = binary ? (gray > 150 ? 245 : 10) : Math.max(0, Math.min(255, Math.round((gray - 128) * 1.35 + 128)))
+    pixels[i] = value; pixels[i + 1] = value; pixels[i + 2] = value
+  }
+}
+
+function drawVideoFrame(enhanced = false): HTMLCanvasElement | null {
+  const video = videoEl.value
+  if (!video || !video.videoWidth || !video.videoHeight) return null
+  const vw = video.videoWidth
+  const vh = video.videoHeight
+  let sx = 0, sy = 0, sw = vw, sh = vh
+
+  const videoRect = video.getBoundingClientRect()
+  const frameRect = frameEl.value?.getBoundingClientRect()
+  if (videoRect.width && videoRect.height && frameRect) {
+    const scale = Math.max(videoRect.width / vw, videoRect.height / vh)
+    const shownW = vw * scale
+    const shownH = vh * scale
+    const offsetX = (videoRect.width - shownW) / 2
+    const offsetY = (videoRect.height - shownH) / 2
+    sx = Math.max(0, Math.min(vw - 1, (frameRect.left - videoRect.left - offsetX) / scale))
+    sy = Math.max(0, Math.min(vh - 1, (frameRect.top - videoRect.top - offsetY) / scale))
+    sw = Math.min(vw - sx, frameRect.width / scale)
+    sh = Math.min(vh - sy, frameRect.height / scale)
+  }
+
+  const zoom = Math.max(sw, sh) < 800 ? 2 : 1
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(sw * zoom))
+  canvas.height = Math.max(1, Math.round(sh * zoom))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return null
+  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
+  if (enhanced) {
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    enhance(data)
+    ctx.putImageData(data, 0, 0)
+  }
+  return canvas
+}
+
+function imageToCanvas(image: HTMLImageElement, mode: 'raw' | 'enlarge' | 'gray' | 'binary'): HTMLCanvasElement | null {
+  const zoom = mode === 'raw' ? 1 : 2
+  const maxSide = 1600
+  const naturalZoom = Math.min(zoom, maxSide / Math.max(image.naturalWidth, image.naturalHeight, 1))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.max(1, Math.round(image.naturalWidth * naturalZoom))
+  canvas.height = Math.max(1, Math.round(image.naturalHeight * naturalZoom))
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  if (!ctx) return null
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
+  if (mode === 'gray' || mode === 'binary') {
+    const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
+    enhance(data, mode === 'binary')
+    ctx.putImageData(data, 0, 0)
+  }
+  return canvas
+}
+
+async function decodeFrame() {
+  if (decoding || !visible.value || decoded) return
+  const video = videoEl.value
+  if (!video || video.readyState < 2) return
+  decoding = true
+  try {
+    const raw = drawVideoFrame(false)
+    if (!raw) return
+    if (acceptHit(await decodeWithNative(raw))) return
+    if (acceptHit(await decodeWithWasm(raw))) return
+
+    const enhanced = drawVideoFrame(true)
+    if (enhanced) {
+      if (acceptHit(await decodeWithWasm(enhanced))) return
+      if (acceptHit(await decodeWithJs(enhanced))) return
+    }
+    misses++
+    hint.value = gradedHint(misses)
+  } finally {
+    decoding = false
+  }
+}
+
+function scheduleScan() {
+  if (!visible.value) return
+  scanTimer = window.setTimeout(async () => {
+    await decodeFrame()
+    scheduleScan()
+  }, 260)
+}
+
 async function start() {
   error.value = ''
   hint.value = '正在启动相机…'
   hintTone.value = 'scanning'
+  diagnostic.value = ''
   misses = 0
   decoded = false
+  lastText = ''
   if (!window.isSecureContext) {
     error.value = '实时相机需要 HTTPS；当前页面不是安全上下文，请点击“拍照识别”或“相册”。'
     hintTone.value = 'error'
@@ -138,8 +313,6 @@ async function start() {
   }
   try {
     reader = new BrowserMultiFormatReader(decodeHints())
-    await nextTick()
-    if (!videoEl.value) return
     const constraints: MediaStreamConstraints = {
       video: {
         facingMode: { ideal: 'environment' },
@@ -149,25 +322,19 @@ async function start() {
       },
       audio: false,
     }
-    controls = await reader.decodeFromConstraints(constraints, videoEl.value, (result: any) => {
-      if (decoded) return
-      const text = result?.getText?.()
-      if (text) {
-        decoded = true
-        completeScan(String(text).trim(), String(result.getBarcodeFormat?.() || 'BARCODE'))
-        return
-      }
-      misses++
-      hint.value = gradedHint(misses)
-    })
-    stream = videoEl.value.srcObject as MediaStream | null
-    const track: any = stream?.getVideoTracks?.()[0]
+    stream = await navigator.mediaDevices.getUserMedia(constraints)
+    await nextTick()
+    if (!videoEl.value) return
+    videoEl.value.srcObject = stream
+    await videoEl.value.play()
+    const track: any = stream.getVideoTracks()[0]
     flashSupported.value = !!track?.getCapabilities?.()?.torch
     if (track?.getCapabilities?.()?.focusMode?.includes?.('continuous')) {
       await track.applyConstraints({ advanced: [{ focusMode: 'continuous' }] })
     }
     hint.value = '将条码放入框内，保持 10–20cm'
     hintTone.value = 'default'
+    scheduleScan()
   } catch (e: any) {
     error.value = describeCameraError(e)
     hintTone.value = 'error'
@@ -182,52 +349,6 @@ function pickPhoto(kind: 'camera' | 'album') {
   hint.value = '正在识别图片…'
   const target = kind === 'album' ? albumInput.value : photoInput.value
   target?.click()
-}
-
-const NATIVE_FORMATS = [
-  'code_128', 'code_39', 'code_93', 'codabar', 'itf',
-  'ean_13', 'upc_a', 'qr_code', 'data_matrix', 'pdf417', 'aztec',
-]
-
-async function tryNativeDetector(image: HTMLImageElement): Promise<{ text: string; format: string } | null> {
-  const Ctor = (window as any).BarcodeDetector
-  if (!Ctor) return null
-  try {
-    const detector = new Ctor({ formats: NATIVE_FORMATS })
-    const codes = await detector.detect(image)
-    const hit = codes?.[0]
-    if (hit?.rawValue) return { text: String(hit.rawValue), format: String(hit.format || '原生识别') }
-  } catch { /* 设备不支持部分格式时回退 zxing */ }
-  return null
-}
-
-function imageVariant(image: HTMLImageElement, mode: 'enlarge' | 'gray' | 'binary'): string {
-  const canvas = document.createElement('canvas')
-  const scale = 2
-  canvas.width = Math.max(1, Math.round(image.naturalWidth * scale))
-  canvas.height = Math.max(1, Math.round(image.naturalHeight * scale))
-  const ctx = canvas.getContext('2d', { willReadFrequently: true })
-  if (!ctx) return ''
-  ctx.drawImage(image, 0, 0, canvas.width, canvas.height)
-  if (mode !== 'enlarge') {
-    const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    for (let i = 0; i < data.data.length; i += 4) {
-      const gray = Math.round(data.data[i] * 0.299 + data.data[i + 1] * 0.587 + data.data[i + 2] * 0.114)
-      const value = mode === 'binary' ? (gray > 150 ? 245 : 10) : gray
-      data.data[i] = value; data.data[i + 1] = value; data.data[i + 2] = value
-    }
-    ctx.putImageData(data, 0, 0)
-  }
-  return canvas.toDataURL('image/png')
-}
-
-async function decodeImageVariant(decoder: BrowserMultiFormatReader, url: string) {
-  try {
-    const result: any = await decoder.decodeFromImageUrl(url)
-    const text = result?.getText?.()
-    if (text) return { text: String(text), format: String(result.getBarcodeFormat?.() || '条码') }
-  } catch { /* 当前档位失败，继续下一档 */ }
-  return null
 }
 
 async function onPhotoChange(event: Event) {
@@ -246,23 +367,26 @@ async function onPhotoChange(event: Event) {
     if (image.decode) await image.decode()
     else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = reject })
 
-    const attempts: string[] = ['原生识别', '原图', '放大', '灰度增强', '二值化']
-    const native = await tryNativeDetector(image)
-    if (native) { diagnostic.value = `引擎：${native.format}`; completeScan(native.text, native.format); return }
+    if (acceptHit(await decodeWithNative(image))) return
 
-    const decoder = new BrowserMultiFormatReader(decodeHints())
     const variants = [
-      ['原图', url],
-      ['放大', imageVariant(image, 'enlarge')],
-      ['灰度增强', imageVariant(image, 'gray')],
-      ['二值化', imageVariant(image, 'binary')],
+      ['原图', imageToCanvas(image, 'raw')],
+      ['放大', imageToCanvas(image, 'enlarge')],
+      ['灰度增强', imageToCanvas(image, 'gray')],
+      ['二值化', imageToCanvas(image, 'binary')],
     ] as const
-    for (const [label, source] of variants) {
-      if (!source) continue
-      const hit = await decodeImageVariant(decoder, source)
-      if (hit) { diagnostic.value = `引擎：zxing · ${label}`; completeScan(hit.text, hit.format); return }
+    for (const [, canvas] of variants) {
+      if (!canvas) continue
+      if (acceptHit(await decodeWithWasm(canvas))) return
     }
-    diagnostic.value = `尝试：${attempts.join(' → ')}；未识别，请重拍或手动输入`
+    for (const [label, canvas] of variants) {
+      if (!canvas) continue
+      if (acceptHit(await decodeWithJs(canvas))) {
+        diagnostic.value = `引擎：JS ZXing · ${label}`
+        return
+      }
+    }
+    diagnostic.value = '已尝试原生识别、WASM 四档增强、JS 兜底，仍未识别'
     throw new Error('未识别到条码')
   } catch {
     error.value = '未识别到条码。请让标签平整、正对镜头、光线充足后重新拍照，或改用手动输入。'
@@ -286,9 +410,9 @@ function submitManual() {
 }
 
 function stop() {
-  controls?.stop?.(); controls = null
+  if (scanTimer) { clearTimeout(scanTimer); scanTimer = 0 }
   reader = null
-  if (stream) { stream.getTracks().forEach(t => t.stop()); stream = null }
+  if (stream) { stream.getTracks().forEach(track => track.stop()); stream = null }
   if (videoEl.value) videoEl.value.srcObject = null
   flashSupported.value = false; flashEnabled.value = false
 }
@@ -297,7 +421,6 @@ function open(photoOnly = false) {
   visible.value = true
   manualMode.value = false
   manualValue.value = ''
-  preferAlbum = photoOnly
   if (photoOnly) pickPhoto('album')
   else void start()
 }
@@ -311,7 +434,6 @@ function close() {
 function restart() {
   stop()
   error.value = ''
-  manualMode.value = false
   void start()
 }
 
