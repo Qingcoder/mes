@@ -769,7 +769,8 @@ async function renderQr() {
   let origin = window.location.origin
   try {
     const info = await api.lanInfo()
-    if (info.recommended) origin = info.recommended
+    if (info.secureBase) origin = info.secureBase
+    else if (info.recommended) origin = info.recommended
     else if (info.ips?.length) origin = `http://${info.ips[0]}:8007`
   } catch { /* 局域网信息不可用时退回当前域名 */ }
   const params = new URLSearchParams({

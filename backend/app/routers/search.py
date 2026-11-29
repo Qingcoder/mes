@@ -18,8 +18,13 @@ TYPE_LABEL = {
     "user": "人员",
     "station": "站点",
     "wo": "工单",
-    "sn": "SN",
+    "sn": "序列号",
     "box": "箱号",
+}
+
+STATE_LABEL = {
+    "pending": "待过站", "passed": "已通过", "station_done": "已通过", "completed": "已完工",
+    "failed": "不良", "fail": "不良", "rework": "维修中", "hold": "待处理", "packed": "已装箱",
 }
 
 # 与前端 routeConfig.ts 的路由权限保持一致：搜索结果跳转目标决定所需权限。
@@ -144,8 +149,9 @@ def global_search(
         for u in db.query(models.Unit).all():
             if _hit(needle, u.sn):
                 items.append(SearchItem(
-                    type="sn", id=str(u.id), title=u.sn, subtitle=f"状态 {u.state}",
-                    route="/query", query={"sn": u.sn}, badge=TYPE_LABEL["sn"],
+                    type="sn", id=str(u.id), title=u.sn,
+                    subtitle=f"状态 {STATE_LABEL.get(u.state, u.state)}",
+                    route="/sn-detail", query={"sn": u.sn}, badge=TYPE_LABEL["sn"],
                 ))
 
     if "box" in effective_types:

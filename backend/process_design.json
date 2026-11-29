@@ -223,6 +223,37 @@
       ],
       "relatedEquipment": [],
       "relatedPersons": []
+    },
+    {
+      "id": "station_pk10",
+      "code": "PK10",
+      "name": "包装入库站",
+      "type": "warehouse",
+      "groupId": "grp_main_flow",
+      "order": 5,
+      "enabled": true,
+      "description": "主线终站：扫码确认入库，通过后流转到包装出库环节",
+      "workInstruction": "",
+      "params": [],
+      "paramFiles": [],
+      "failCodes": [],
+      "returnStationId": "",
+      "relatedProducts": [
+        {
+          "code": "GRIPPER",
+          "name": "V2.9 无本体数采夹爪"
+        },
+        {
+          "code": "P0001",
+          "name": "V2.5无本体数采夹爪"
+        },
+        {
+          "code": "P0002",
+          "name": "V2.5无本体数采背包"
+        }
+      ],
+      "relatedEquipment": [],
+      "relatedPersons": []
     }
   ],
   "library": [
@@ -425,7 +456,7 @@
         {
           "id": "lib_pk_10",
           "code": "PK10",
-          "name": "包装站10",
+          "name": "包装入库站",
           "type": "warehouse",
           "description": ""
         },

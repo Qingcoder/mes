@@ -19,21 +19,13 @@
         <div class="field"><label>批次</label><input v-model="form.batch" placeholder="第一批" /></div>
         <div class="field">
           <label>过站流程/站点序列</label>
-          <div class="station-checks">
-            <label
-              v-for="s in allStations"
-              :key="s"
-              class="station-check"
-              :class="{ active: selectedStations.includes(s) }"
-            >
-              <input
-                type="checkbox"
-                :checked="selectedStations.includes(s)"
-                @change="toggleStation(s, ($event.target as HTMLInputElement).checked)"
-              />
-              <span>{{ stationLabel(s) }}</span>
-            </label>
-            <div v-if="!allStations.length" class="mini">暂无可用站点，请先在流程配置中关联站点。</div>
+          <div class="flow-summary">
+            <div class="flow-summary-text">
+              <b>{{ selectedStations.length ? selectedStations.map(stationLabel).join(' → ') : '请选择过站流程 / 站点序列' }}</b>
+              <small v-if="selectedFlows.length">已选 {{ selectedFlows.length }} 条流程 · {{ selectedStations.length }} 个站点</small>
+              <small v-else>按工艺流程选择，系统自动合并站点顺序</small>
+            </div>
+            <button class="btn" type="button" @click="openFlowModal">{{ selectedFlows.length ? '重新选择' : '选择流程' }}</button>
           </div>
         </div>
         <div class="field"><label>产品地点</label><select v-model="form.location"><option>戴盟公司</option><option>联想智造</option></select></div>
@@ -126,6 +118,25 @@
       </table>
       </div>
     </div>
+
+    <div v-if="flowModalOpen" class="flow-modal-mask" @click.self="flowModalOpen = false">
+      <div class="flow-modal" role="dialog" aria-modal="true">
+        <div class="flow-modal-head">
+          <b>选择过站流程 / 站点序列</b>
+          <button type="button" aria-label="关闭" @click="flowModalOpen = false">✕</button>
+        </div>
+        <WoFlowCombo
+          v-model="draftFlowKeys"
+          v-model:stations="draftStations"
+          v-model:flows="draftFlows"
+          :options="flowOptions"
+        />
+        <div class="flow-modal-foot">
+          <button class="btn" type="button" @click="flowModalOpen = false">取消</button>
+          <button class="btn primary" type="button" @click="confirmFlowSelection">确认选择</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -134,6 +145,7 @@ import { computed, reactive, ref, onMounted, onUnmounted, watch } from 'vue'
 import { sharedPerms } from '../stores/permStore'
 import { useRoute } from 'vue-router'
 import { api, getUser } from '../api'
+import WoFlowCombo from '../components/WoFlowCombo.vue'
 import type { FlowOption, WoFlowSelection } from '../types/flow'
 import { dedupe, downloadSnTemplate, normalizeSns, parseSnFile, validateSns } from '../utils/import'
 
@@ -154,6 +166,22 @@ const configuredFlows = ref<FlowOption[]>([])
 const selectedFlowKeys = ref<string[]>([])
 const selectedFlows = ref<WoFlowSelection[]>([])
 const selectedStations = ref<string[]>([])
+const flowModalOpen = ref(false)
+const draftFlowKeys = ref<string[]>([])
+const draftFlows = ref<WoFlowSelection[]>([])
+const draftStations = ref<string[]>([])
+function openFlowModal() {
+  draftFlowKeys.value = [...selectedFlowKeys.value]
+  draftFlows.value = selectedFlows.value.map(item => ({ ...item, stations: [...(item.stations || [])] }))
+  draftStations.value = [...selectedStations.value]
+  flowModalOpen.value = true
+}
+function confirmFlowSelection() {
+  selectedFlowKeys.value = [...draftFlowKeys.value]
+  selectedFlows.value = draftFlows.value.map(item => ({ ...item, stations: [...(item.stations || [])] }))
+  selectedStations.value = [...draftStations.value]
+  flowModalOpen.value = false
+}
 const form = ref({ wo_no: '', product: '', productCode: '', batch: '', plan_qty: 0, pack_qty: 1, location: '戴盟公司', relatedEquipment: [] as string[], relatedPersons: [] as string[] })
 const relationOptions = reactive<any>({ equipment: [], persons: [] })
 const woNoLoading = ref(false)
@@ -408,6 +436,17 @@ async function rework(u: any) {
 .btn.primary { background: var(--red); border-color: var(--red); color: #fff; }
 .btn.primary:hover:not(:disabled) { background: #C41625; border-color: #C41625; }
 .grid2 select { height: 38px; }
+.flow-summary { display: flex; align-items: center; gap: 12px; border: 1px solid #DDE0E4; border-radius: 8px; padding: 10px 12px; background: #F8F9FA; }
+.flow-summary-text { flex: 1; min-width: 0; }
+.flow-summary-text b { display: block; font-size: 13px; color: #484B4E; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-summary-text small { display: block; font-size: 11px; color: #8B8F94; margin-top: 4px; }
+.flow-summary .btn { white-space: nowrap; }
+.flow-modal-mask { position: fixed; inset: 0; z-index: 80; background: rgba(20,24,31,.45); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.flow-modal { width: min(900px, 96vw); max-height: 88vh; overflow: auto; background: #fff; border-radius: 12px; padding: 20px; box-shadow: 0 24px 60px rgba(20,24,31,.25); }
+.flow-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+.flow-modal-head b { font-size: 17px; color: #242629; }
+.flow-modal-head button { border: 0; background: transparent; color: #8B8F94; font-size: 16px; cursor: pointer; }
+.flow-modal-foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid #ECEEF0; }
 .station-checks { display: flex; flex-wrap: wrap; gap: 8px 12px; }
 .station-check {
   display: inline-flex; align-items: center; gap: 6px;

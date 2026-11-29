@@ -7,7 +7,7 @@ from typing import Any, Dict, Optional
 
 STATION_ROUTE_CONFIGS: Dict[str, Dict[str, Any]] = {
     "/station": {
-        "flowStations": ["OP10", "OP20"],
+        "flowStations": ["OP10", "OP20", "OP30", "PK10"],
         "repairStation": {"id": "R100", "name": "维修站"},
         "assignPolicy": "first",
         "snPoolScope": "workOrder",

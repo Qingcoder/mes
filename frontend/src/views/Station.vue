@@ -61,9 +61,12 @@
               <AppIcon name="search" :size="18" decorative />
             </button>
           </form>
-          <button class="st-scan-camera" type="button" @click="openStationScanner">
-            <AppIcon name="scan" :size="16" decorative />扫码 / 拍照识别
-          </button>
+          <div class="st-scan-extra">
+            <button class="st-scan-camera" type="button" @click="openStationScanner">
+              <AppIcon name="scan" :size="16" decorative />扫码 / 拍照识别
+            </button>
+            <button class="st-scan-camera" type="button" @click="stationScanner?.open(true)">相册识别</button>
+          </div>
 
           <p class="st-today">
             <span>今日本站：通过 <b class="ok">{{ stats.passed }}</b> · 不良 <b class="bad">{{ stats.failed }}</b></span>
@@ -711,6 +714,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-scan-btn:hover:not(:disabled) { background: #C41625; }
 .st-scan-btn:active:not(:disabled) { transform: scale(.94); }
 .st-scan-btn:disabled { opacity: .5; cursor: not-allowed; }
+.st-scan-extra { display: flex; gap: 8px; flex-wrap: wrap; }
 .st-scan-camera {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
   margin-top: 10px; padding: 6px 12px; border: 1px solid #DDE0E4;

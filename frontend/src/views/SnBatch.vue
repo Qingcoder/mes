@@ -18,7 +18,7 @@
       <section class="card">
         <h2>录入序列号清单</h2>
         <p class="sub">每行一个，支持逗号 / 空格 / 换行分隔；重复与无效格式将在预览中标出</p>
-        <textarea v-model="snText" rows="10" placeholder="DAP93226AS000019D&#10;DAP93226AS000027K"></textarea>
+        <textarea v-model="snText" rows="10" placeholder="DAP93226AS00027K&#10;DAP93226AS000027K"></textarea>
         <div class="toolbar">
           <button class="btn" type="button" @click="downloadTemplate">下载导入模板</button>
           <button class="btn" type="button" @click="generateSamples">生成示例序列号</button>
@@ -48,7 +48,7 @@
           </tbody>
         </table>
       </div>
-      <div class="foot">
+      <div class="table-actions">
         <button class="btn" type="button" @click="exportProblems">导出问题清单</button>
         <button class="btn primary" type="button" :disabled="!canConfirm" @click="confirmBatch">确认批量建档</button>
       </div>
@@ -129,7 +129,7 @@ function generateSamples() {
   parse()
 }
 function downloadTemplate() {
-  downloadXlsx([['序列号'], ['示例，导入前删除'], ['DAP93226AS000019D']], '序列号批量建档模板.xlsx', '序列号', [0])
+  downloadXlsx([['序列号'], ['示例，导入前删除'], ['DAP93226AS00027K']], '序列号批量建档模板.xlsx', '序列号', [0])
 }
 function exportProblems() {
   const problems = rows.value.filter(row => row.status !== '有效')
@@ -178,7 +178,7 @@ td { padding: 10px; border-bottom: 1px solid #F0F1F3; font-size: 13px; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; }
 .tag.passed { background: #E8F4EE; color: #1A7A4C; }
 .tag.failed { background: #FDECEA; color: var(--red); }
-.foot { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.table-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
 .link { border: 0; background: transparent; color: var(--red); cursor: pointer; }
 .msg { margin-top: 12px; padding: 10px 12px; border-radius: 6px; font-size: 13px; }
 .msg.ok { background: #E8F4EE; color: #1A7A4C; }

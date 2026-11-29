@@ -113,12 +113,13 @@ export const APP_ROUTES: AppRouteConfig[] = [
   { path: '/scan-approve', name: 'scanApprove', component: ScanApprove, public: true },
   { path: '/wo', name: 'wo', component: WO, label: '工单管理', icon: 'wo', permission: 'wo:view', menu: true, group: 'supervisor', order: 10, view: 'shared', backup: true },
   { path: '/station', name: 'station', component: Station, label: '过站作业', icon: 'station', permission: 'station:op', menu: true, group: 'ops', order: 30, station: STATION_ROUTE_CONFIG, focus: true, view: 'shared', backup: true },
-  { path: '/sn-detail', name: 'snDetail', component: SnDetail, label: 'SN 详情', permission: 'station:op', menu: false, group: 'ops', focus: true, view: 'shared', backup: true },
+  { path: '/sn-detail', name: 'snDetail', component: SnDetail, label: '序列号详情', permission: 'wo:view', menu: false, group: 'ops', focus: true, view: 'shared', backup: true },
   { path: '/access-control', name: 'accessControl', component: AccessManage, label: '站点流程权限', icon: 'access', permission: 'system:access:manage', menu: true, group: 'config', parent: '/method', order: 21, view: 'shared', backup: true },
   { path: '/site-manage', name: 'siteManage', component: SiteManage, label: '自定义站点', icon: 'site', permission: 'system:access:manage', menu: true, group: 'config', parent: '/method', order: 20, view: 'shared', backup: true },
   { path: '/pack', name: 'pack', component: Pack, label: '包装出库', icon: 'pack', permission: 'pack:op', menu: true, group: 'ops', order: 31, view: 'shared', backup: true },
   { path: '/ncr', name: 'ncr', component: Ncr, label: '质量处置', icon: 'alert', permission: 'quality:manage', menu: true, group: 'ops', order: 32, view: 'shared', backup: true },
-  { path: '/query', name: 'query', component: Query, label: '数据查询', icon: 'query', permission: 'query:view', menu: true, group: 'ops', order: 33, view: 'shared', backup: true },
+  // 独立数据查询页已由顶栏全局搜索 + 序列号详情承接，路由保留备用。
+  { path: '/query', name: 'query', component: Query, label: '数据查询', icon: 'query', permission: 'query:view', menu: false, group: 'ops', order: 33, view: 'shared', backup: false },
   { path: '/roles', name: 'roles', component: RoleManage, label: '角色权限', icon: 'role', permission: 'system:role:manage', menu: true, group: 'config', order: 40, view: 'shared', backup: true },
   { path: fixedDashboard.route, name: fixedDashboard.key, component: QualityDashboard, label: fixedDashboard.label, icon: fixedDashboard.icon || '•', permission: fixedDashboard.permission, menu: true, group: 'supervisor', order: 1, view: 'shared', backup: true, fixed: true, hideIcon: !fixedDashboard.icon, description: fixedDashboard.description },
   { path: fixedPerson.route, name: fixedPerson.key, component: PersonManage, label: fixedPerson.label, icon: fixedPerson.icon || '•', permission: fixedPerson.permission, menu: true, group: 'config', order: 2, view: 'shared', backup: true, fixed: true, hideIcon: !fixedPerson.icon, description: fixedPerson.description },
@@ -143,7 +144,7 @@ export const SEARCH_TYPES: SearchTypeConfig[] = [
   { value: 'user', label: '人员', route: '/roles' },
   { value: 'station', label: '站点', route: '/station' },
   { value: 'wo', label: '工单', route: '/wo' },
-  { value: 'sn', label: '序列号', route: '/query' },
+  { value: 'sn', label: '序列号', route: '/sn-detail' },
   { value: 'box', label: '箱号', route: '/pack' },
 ]
 

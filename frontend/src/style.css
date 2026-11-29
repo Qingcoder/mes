@@ -269,23 +269,23 @@ input, select, textarea {
   border: 1px solid #D8DCE0; border-radius: 5px; padding: 9px 11px;
   font-size: 16px; color: var(--ink); background: #fff; outline: none; font-family: inherit; width: 100%;
 }
-input:focus, select:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(62,123,250,.15); }
+input:focus, select:focus, textarea:focus { border-color: var(--red); box-shadow: 0 0 0 3px rgba(230,23,54,.10); }
 textarea { font-family: Consolas, Menlo, monospace; font-size: 14px; resize: vertical; }
 .field { margin-bottom: 14px; }
 
 /* 按钮 */
 .btn { border: 1px solid #D8DCE0; background: #fff; color: var(--gray); border-radius: 5px; padding: 8px 15px; font-size: 15px; cursor: pointer; font-family: inherit; }
-.btn:hover { border-color: var(--tech-blue); color: var(--tech-blue); }
-.btn.primary { background: var(--tech-blue); border-color: var(--tech-blue); color: #fff; font-weight: 600; }
-.btn.primary:hover { background: var(--tech-blue-hover); color: #fff; }
-.btn:disabled { opacity: .5; cursor: not-allowed; }
+.btn:hover { border-color: var(--red); color: var(--red); }
+.btn.primary { background: var(--red); border-color: var(--red); color: #fff; font-weight: 600; }
+.btn.primary:hover { background: #BC122F; border-color: #BC122F; color: #fff; }
+.btn:disabled { background: #F2F3F5; border-color: #E6E8EB; color: #B7BCC2; opacity: 1; cursor: not-allowed; }
 .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
 /* 表格：深色表头 + 蓝科技线 + 白字，数据行白底黑字高对比 */
 table { width: 100%; border-collapse: collapse; font-size: 14px; table-layout: auto; }
 th {
-  background: var(--black-3); color: var(--white); text-align: left;
-  padding: 10px 12px; border-bottom: 2px solid var(--tech-blue);
+  background: #F7F8FA; color: #484B4E; text-align: left;
+  padding: 10px 12px; border-bottom: 1px solid #E8EAED;
   font-weight: 600; white-space: nowrap;
 }
 td { padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--ink); overflow-wrap: anywhere; }
@@ -465,11 +465,6 @@ tr:hover td { background: var(--tech-blue-soft); }
 }
 @keyframes halo-breathe { 0%,100% { opacity: .3; transform: scale(.94); } 50% { opacity: .7; transform: scale(1.04); } }
 
-.foot {
-  position: absolute; left: 40px; bottom: 28px; z-index: 2;
-  font-size: 12px; letter-spacing: .08em; color: rgba(255,255,255,.35);
-}
-
 /* 居中登录卡：透明毛玻璃，蓝白主调 */
 .login-card {
   width: 100%; max-width: 380px;
@@ -536,7 +531,6 @@ body { -webkit-tap-highlight-color: transparent; }
   .login-page { --ring: min(80vw, 380px); padding: 76px 20px 40px; }
   .login-top-logo { top: 22px; left: 24px; width: 170px; }
   .bg-core { top: 40%; opacity: .55; }
-  .foot { display: none; }
   .hud-corners { inset: 12px; }
   .g2, .g3 { grid-template-columns: 1fr; }
   .global-search { width: clamp(180px, 26vw, 280px); }
@@ -754,7 +748,6 @@ body { -webkit-tap-highlight-color: transparent; }
   }
   .app .page-heading h1 { font-size: 18px; font-weight: 700; color: #242629; }
   .app .page-heading p { font-size: 11px; color: #9A9EA3; margin-top: 2px; }
-  .app .topbar .global-search { display: none; }
   .app .user-trigger { border: 0; background: transparent; padding: 4px 6px; }
   .app .user-trigger .avatar {
     width: 30px; height: 30px; font-size: 13px;

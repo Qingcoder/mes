@@ -61,40 +61,47 @@
                 <b>{{ section.title }}</b>
                 <span class="mini">{{ section.hint }}</span>
               </div>
+              <p v-if="section.key === 'main'" class="flow-chain-preview">{{ flowChainPreview }}</p>
+              <div v-else class="repair-chain-preview">不良件 → {{ section.stations.map((s: any) => `${s.code} ${s.name}`).join('、') }} → 回原失败站复测</div>
               <div class="station-card-grid" :class="{ 'is-dragging': drag.active && drag.section === section.key }">
-                <article
-                  v-for="(station, index) in section.stations"
-                  :key="station.id"
-                  :data-station-card="station.id"
-                  class="station-card"
-                  :class="{
-                    active: station.id === selectedId,
-                    dragging: drag.id === station.id,
-                    disabled: station.enabled === false,
-                    'drop-before': drag.targetId === station.id && drag.position === 'before',
-                    'drop-after': drag.targetId === station.id && drag.position === 'after',
-                  }"
-                  @click="selectStation(station)"
-                  @dblclick.stop="openStationEdit(station)"
-                >
-                  <div class="card-top">
-                    <span class="drag-handle" title="拖动排序" aria-label="拖动排序" @pointerdown.stop.prevent="startDrag($event, station)">⠿</span>
-                    <span class="order-badge">{{ index + 1 }}</span>
-                    <span class="card-code mono">{{ station.code }}</span>
-                    <span v-if="station.enabled === false" class="disabled-tag">停用</span>
-                  </div>
-                  <b class="card-name">{{ station.name }}</b>
-                  <button class="link card-detail-link" type="button" @click.stop="openStationDetail(station)">查看详情页</button>
-                  <div class="card-meta">
-                    <span class="type-tag">{{ typeLabel(station.type) }}</span>
-                    <span class="group-tag">{{ groupName(station.groupId) }}</span>
-                  </div>
-                  <div class="card-stats">
-                    <span>{{ station.params?.length || 0 }} 参数</span>
-                    <span>{{ station.failCodes?.length || 0 }} 不良码</span>
-                    <span>{{ station.workInstruction ? '有作业指导' : '无作业指导' }}</span>
-                  </div>
-                </article>
+                <template v-for="(station, index) in section.stations" :key="station.id">
+                  <span v-if="index > 0" class="flow-arrow" :class="{ repair: section.key === 'repair' }">{{ section.key === 'repair' ? '⇢' : '→' }}</span>
+                  <article
+                    :data-station-card="station.id"
+                    class="station-card"
+                    :class="{
+                      active: station.id === selectedId,
+                      dragging: drag.id === station.id,
+                      disabled: station.enabled === false,
+                      'drop-before': drag.targetId === station.id && drag.position === 'before',
+                      'drop-after': drag.targetId === station.id && drag.position === 'after',
+                    }"
+                    @click="selectStation(station)"
+                    @dblclick.stop="openStationEdit(station)"
+                  >
+                    <div class="card-top">
+                      <span class="drag-handle" title="拖动排序" aria-label="拖动排序" @pointerdown.stop.prevent="startDrag($event, station)">⠿</span>
+                      <span class="order-badge">{{ index + 1 }}</span>
+                      <span class="card-code mono">{{ station.code }}</span>
+                      <span v-if="station.enabled === false" class="disabled-tag">停用</span>
+                    </div>
+                    <b class="card-name">{{ station.name }}</b>
+                    <div class="card-meta">
+                      <span class="type-tag">{{ typeLabel(station.type) }}</span>
+                      <span class="group-tag">{{ groupName(station.groupId) }}</span>
+                    </div>
+                    <div class="card-stats">
+                      <span>{{ station.params?.length || 0 }} 参数</span>
+                      <span>{{ station.failCodes?.length || 0 }} 不良码</span>
+                      <span>{{ station.workInstruction ? '有作业指导' : '无作业指导' }}</span>
+                    </div>
+                    <div class="card-actions">
+                      <button type="button" @click.stop="selectStation(station); openStationEdit(station)">编辑</button>
+                      <button type="button" :disabled="!canMove(-1)" @click.stop="selectStation(station); move(-1)">上移</button>
+                      <button type="button" :disabled="!canMove(1)" @click.stop="selectStation(station); move(1)">下移</button>
+                    </div>
+                  </article>
+                </template>
               </div>
             </section>
             <div v-if="!sortedStations.length" class="empty-line">暂无站点，点击左侧“新增站点”创建。</div>
@@ -682,6 +689,7 @@ const stationSections = computed(() => [
   { key: 'main', title: '主线站点', hint: '按上下游顺序排列', stations: mainStations.value },
   ...(repairStations.value.length ? [{ key: 'repair', title: '维修 / 独立站点', hint: '独立处理，不参与主线顺序', stations: repairStations.value }] : []),
 ])
+const flowChainPreview = computed(() => mainStations.value.map((s: any) => `${s.code} ${s.name}`).join(' → '))
 const dragStatus = computed(() => {
   if (!drag.active) return ''
   const source = sortedStations.value.find((s: any) => s.id === drag.id)
@@ -1450,13 +1458,21 @@ onBeforeUnmount(removeDragListeners)
 .station-section + .station-section { margin-top: 14px; border-top: 1px dashed var(--line); padding-top: 12px; }
 .section-title { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; }
 .section-title b { font-size: 13px; }
+.flow-chain-preview, .repair-chain-preview { margin: 4px 0 12px; padding: 9px 12px; border-radius: 8px; background: #F7F8FA; color: #484B4E; font-size: 12px; line-height: 1.7; }
+.repair-chain-preview { background: #F3F4F6; color: #6B7076; }
 .station-card-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; align-items: start; }
+.flow-arrow { align-self: center; text-align: center; color: var(--red); font-size: 20px; font-weight: 700; line-height: 1; }
+.flow-arrow.repair { color: #9A9EA3; }
 .section-repair .station-card-grid { grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); }
 .station-card { position: relative; border: 1px solid var(--line); border-radius: 9px; background: #fff; padding: 11px; min-width: 0; cursor: pointer; box-shadow: 0 1px 2px rgba(30,34,40,.04); transition: opacity .14s, transform .14s, border-color .14s, box-shadow .14s; }
 .station-card:hover { border-color: var(--tech-blue-line); transform: translateY(-1px); box-shadow: 0 4px 14px rgba(46,111,232,.08); }
 .station-card.active { border-color: var(--tech-blue); box-shadow: 0 0 0 2px var(--tech-blue-soft); }
 .station-card.disabled { opacity: .58; }
 .station-card.dragging { opacity: .45; transform: scale(.97); border-style: dashed; border-color: var(--tech-blue); }
+.card-actions { display: flex; gap: 6px; margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+.card-actions button { flex: 1; border: 1px solid var(--line); background: #fff; color: #484B4E; border-radius: 5px; padding: 4px 0; font-size: 11px; cursor: pointer; }
+.card-actions button:hover:not(:disabled) { border-color: var(--red); color: var(--red); }
+.card-actions button:disabled { color: #B7BCC2; cursor: not-allowed; }
 .station-card.drop-before { box-shadow: -4px 0 0 var(--tech-blue), 0 0 0 2px var(--tech-blue-soft); }
 .station-card.drop-after { box-shadow: 4px 0 0 var(--tech-blue), 0 0 0 2px var(--tech-blue-soft); }
 .card-top { display: flex; align-items: center; gap: 7px; min-width: 0; }
