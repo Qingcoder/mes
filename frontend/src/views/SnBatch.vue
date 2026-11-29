@@ -61,6 +61,7 @@
 import { computed, onMounted, ref } from 'vue'
 import * as XLSX from 'xlsx'
 import { api } from '../api'
+import { downloadXlsx } from '../utils/import'
 
 type Row = { sn: string; status: string; created?: string }
 
@@ -117,10 +118,6 @@ async function onFile(event: Event) {
   parse()
   ;(event.target as HTMLInputElement).value = ''
 }
-function downloadText(content: string, filename: string) {
-  const url = URL.createObjectURL(new Blob([content], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); URL.revokeObjectURL(url)
-}
 function generateSamples() {
   const prefix = 'DAP'
   const rest = Math.max(4, 16 - prefix.length)
@@ -131,10 +128,12 @@ function generateSamples() {
   }).join('\n')
   parse()
 }
-function downloadTemplate() { downloadText('\uFEFF序列号\nDAP93226AS000019D\n', '序列号批量建档模板.csv') }
+function downloadTemplate() {
+  downloadXlsx([['序列号'], ['示例，导入前删除'], ['DAP93226AS000019D']], '序列号批量建档模板.xlsx', '序列号', [0])
+}
 function exportProblems() {
   const problems = rows.value.filter(row => row.status !== '有效')
-  downloadText('\uFEFF序列号,问题\n' + problems.map(row => `${row.sn},${row.status}`).join('\n'), '问题清单.csv')
+  downloadXlsx([['序列号', '问题'], ...problems.map(row => [row.sn, row.status])], '问题清单.xlsx', '问题清单', [0])
 }
 function removeRow(index: number) { rows.value.splice(index, 1); snText.value = rows.value.map(row => row.sn).join('\n') }
 async function confirmBatch() {

@@ -39,7 +39,7 @@ export async function parseSnFile(file: File): Promise<{ values: string[]; error
     if (!ws) return { values: [], errorMessage: '文件中没有可读取的工作表' }
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' }) as unknown[][]
     const headers = (rows[0] || []).map(cell => String(cell ?? '').trim().toLowerCase())
-    const snIndex = headers.findIndex(header => ['sn', 'sn号', 'sn码', 'serialno', 'serial number'].includes(header))
+    const snIndex = headers.findIndex(header => ['序列号', 'sn', 'sn号', 'sn码', 'serialno', 'serial number'].includes(header))
     const source = snIndex >= 0
       ? rows.slice(1).map(row => row[snIndex])
       : rows.flat()
@@ -87,15 +87,25 @@ export async function parseDefectCodeFile(file: File): Promise<{ rows: Record<st
   }
 }
 
-export function downloadSnTemplate() {
-  const rows = [
-    ['SN'],
-    ['DAP93226AS00019D'],
-    ['DAP93226AS000294'],
-  ]
+export function downloadXlsx(rows: unknown[][], filename: string, sheetName = '数据', textColumns: number[] = []) {
   const ws = XLSX.utils.aoa_to_sheet(rows)
-  ws['!cols'] = [{ wch: 24 }]
+  ws['!cols'] = (rows[0] || []).map((_, index) => ({ wch: textColumns.includes(index) ? 24 : 18 }))
+  rows.forEach((row, rowIndex) => {
+    if (rowIndex === 0) return
+    textColumns.forEach((col) => {
+      const ref = XLSX.utils.encode_cell({ r: rowIndex, c: col })
+      const cell = ws[ref]
+      if (cell) { cell.t = 's'; cell.z = '@' }
+    })
+  })
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'SN清单')
-  XLSX.writeFile(wb, 'SN导入模板.xlsx')
+  XLSX.utils.book_append_sheet(wb, ws, sheetName)
+  XLSX.writeFile(wb, filename)
+}
+
+export function downloadSnTemplate() {
+  downloadXlsx(
+    [['序列号'], ['示例，导入前删除'], ['DAP93226AS00019D']],
+    'SN导入模板.xlsx', 'SN清单', [0],
+  )
 }

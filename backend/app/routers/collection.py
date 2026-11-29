@@ -5,9 +5,7 @@
 - audit_logs 作为原始事件与幂等账本：action=scan.collect.*，target=event_id。
 - station_records 作为清洗后的事实数据；报表由关联查询实时聚合。
 """
-import csv
 import hashlib
-import io
 import json
 import logging
 import re
@@ -17,12 +15,11 @@ from datetime import datetime, timedelta
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
-from fastapi.responses import Response
 from pydantic import BaseModel, ConfigDict
 from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import Session
 
-from .. import auth, deps, models
+from .. import auth, deps, excel_export, models
 from ..permission_guard import write_audit
 
 router = APIRouter(prefix="/api", tags=["扫码采集与报表"])
@@ -368,24 +365,22 @@ def product_report_export(
 ):
     rows = _report_rows(db, product, station, result, from_ts, to_ts)
     items = _aggregate(rows, group_by)
-    buf = io.StringIO()
-    writer = csv.writer(buf)
-    writer.writerow(["维度", "产品", "站点", "日期", "事件数", "唯一SN", "通过", "不良", "返修",
-                     "首次通过", "直通率FPY(%)", "不良率(%)", "已装箱", "最后事件时间"])
-    for it in items:
-        writer.writerow([
+    data_rows = [
+        [
             it.key, it.product, it.station or "", it.day or "", it.total_events, it.unique_sn,
-            it.pass_count, it.fail_count, it.rework_count, it.first_pass_count, it.fpy,
-            it.fail_rate, it.packed_count,
+            it.pass_count, it.fail_count, it.rework_count, it.first_pass_count,
+            f"{it.fpy:.2f}%", f"{it.fail_rate:.2f}%", it.packed_count,
             it.last_event_at.strftime("%Y-%m-%d %H:%M:%S") if it.last_event_at else "",
-        ])
+        ]
+        for it in items
+    ]
     write_audit(db, actor, "report.product.export", group_by,
                 f"groups={len(items)}; rows={len(rows)}; product={product or ''}", commit=True)
-    filename = "product_report_" + datetime.utcnow().strftime("%Y%m%d_%H%M%S") + ".csv"
-    return Response(
-        content="\ufeff" + buf.getvalue(),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    filename = "产品资料报告_" + datetime.utcnow().strftime("%Y%m%d_%H%M%S") + ".xlsx"
+    return excel_export.xlsx_response(
+        ["维度", "产品", "站点", "日期", "事件数", "唯一序列号", "通过", "不良", "返修",
+         "首次通过", "直通率", "不良率", "已装箱", "最后事件时间"],
+        data_rows, filename, "产品资料报告", [0, 1, 2],
     )
 
 

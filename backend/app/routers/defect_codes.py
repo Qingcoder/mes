@@ -2,11 +2,10 @@
 from typing import List
 
 from fastapi import APIRouter, Depends, HTTPException
-from fastapi.responses import Response
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from .. import auth, deps, defect_code_store, models, permission_guard, process_design_store, product_profiles_store
+from .. import auth, deps, defect_code_store, excel_export, models, permission_guard, process_design_store, product_profiles_store
 
 router = APIRouter(
     prefix="/api/defect-codes", tags=["不良代码库"],
@@ -72,10 +71,10 @@ def options(
 @router.get("/template")
 def template(account: models.Account = Depends(auth.current_account), db: Session = Depends(get_db)):
     _require_manage(db, account)
-    return Response(
-        content=defect_code_store.template_csv(),
-        media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="defect_codes_template.csv"'},
+    return excel_export.xlsx_response(
+        ["产品编码", "产品名称", "工站编码", "工站名称", "维修手段", "不良名称", "说明"],
+        [["P0001", "V2.5无本体数采夹爪", "OP10", "夹爪测试", "更换部件", "示例：夹爪松动", "来料松动；导入前请删除本行"]],
+        "不良代码导入模板.xlsx", "不良代码", [0, 2], sample_rows=1,
     )
 
 

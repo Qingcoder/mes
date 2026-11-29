@@ -214,6 +214,7 @@ import { computed, onMounted, reactive, ref } from 'vue'
 import * as XLSX from 'xlsx'
 import { api, getUser } from '../api'
 import { sharedPerms } from '../stores/permStore'
+import { downloadXlsx } from '../utils/import'
 
 const devices = ref<any[]>([])
 const summary = ref<any>({ total: 0, counts: [] })
@@ -511,17 +512,15 @@ async function importFile() {
   }
 }
 function downloadTemplate() {
-  const rows = [['V2.5夹爪工装'], ['V2.9夹爪工装']]
-  const csv = '\uFEFF' + rows.map(row => row.join(',')).join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a'); link.href = url; link.download = '设备导入模板.csv'; link.click(); URL.revokeObjectURL(url)
+  downloadXlsx(
+    [['设备名称'], ['示例，导入前删除'], ['V2.5夹爪工装'], ['V2.9夹爪工装']],
+    '设备导入模板.xlsx', '设备清单', [0],
+  )
 }
 function exportCsv() {
   const headers = ['设备编号', '设备名称', '关联工站', '关联产品', '状态', '维护记录数']
   const rows = devices.value.map(d => [d.code, d.name, d.stationName || d.stationCode || '', d.productName ? `${d.productCode || ''} ${d.productName}` : (d.productCode || ''), statusLabel(d.status), (d.maintenance || []).length])
-  const csv = '\uFEFF' + [headers, ...rows].map(row => row.map(v => `"${String(v || '').replace(/"/g, '""')}"`).join(',')).join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a'); link.href = url; link.download = '设备台账.csv'; link.click(); URL.revokeObjectURL(url)
+  downloadXlsx([headers, ...rows], '设备台账.xlsx', '设备台账', [0])
 }
 
 function resetMaintenanceForm() {

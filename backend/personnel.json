@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T17:55:00.000Z",
+  "updatedAt": "2026-11-29T10:14:24.208887Z",
   "persons": [
     {
       "username": "夹爪",
@@ -10,29 +10,67 @@
       "phone": "",
       "status": "active",
       "moduleGrants": {
-        "machine": { "view": false, "operate": false, "manage": false },
-        "material": { "view": false, "operate": false, "manage": false },
-        "method": { "view": false, "operate": false, "manage": false },
-        "environment": { "view": false, "operate": false, "manage": false }
+        "machine": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "material": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "method": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        },
+        "environment": {
+          "view": false,
+          "operate": false,
+          "manage": false
+        }
       },
       "relatedStations": [
-        { "code": "OP10", "name": "V2.5夹爪测试" },
-        { "code": "OP20", "name": "V2.5外参标定" },
-        { "code": "OP30", "name": "数采测试" }
+        {
+          "code": "OP10",
+          "name": "V2.5夹爪测试"
+        },
+        {
+          "code": "OP20",
+          "name": "V2.5外参标定"
+        },
+        {
+          "code": "OP30",
+          "name": "数采测试"
+        }
       ],
       "relatedProducts": [
-        { "code": "P0001", "name": "V2.5无本体数采夹爪" },
-        { "code": "GRIPPER", "name": "V2.9 无本体数采夹爪" }
+        {
+          "code": "P0001",
+          "name": "V2.5无本体数采夹爪"
+        },
+        {
+          "code": "GRIPPER",
+          "name": "V2.9 无本体数采夹爪"
+        }
       ],
       "relatedEquipment": [
-        { "code": "EQ0001", "name": "V2.5夹爪工装" },
-        { "code": "EQ0002", "name": "V2.9夹爪工装" }
+        {
+          "code": "EQ0001",
+          "name": "V2.5夹爪工装"
+        },
+        {
+          "code": "EQ0002",
+          "name": "V2.9夹爪工装"
+        }
       ],
       "notes": "",
       "createdBy": "admin",
       "createdAt": "2026-11-28T12:30:42.902071Z",
-      "updatedBy": "admin",
-      "updatedAt": "2026-11-29T17:55:00.000Z"
+      "updatedBy": "夹爪",
+      "updatedAt": "2026-11-29T10:14:24.208884Z",
+      "name": "卢嘉豪"
     }
   ],
   "permissionOverrides": {}

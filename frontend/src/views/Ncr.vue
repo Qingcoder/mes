@@ -130,7 +130,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
-import { api } from '../api'
+import { api, getUser } from '../api'
+import { downloadXlsx } from '../utils/import'
 
 type Row = {
   id: number
@@ -254,12 +255,13 @@ async function createNcr() {
 }
 function exportCsv() {
   const head = ['处置单号', '序列号', '工单', '站点', '不良码', '状态', '登记人', '时间']
-  const lines = rows.value.map(r => [r.ncr_no, r.sn, r.wo_no || '', r.station || '', r.fail_code || '', statusLabel(r.status), r.operator || '', formatTime(r.created_at)])
-  const csv = '\uFEFF' + [head, ...lines].map(cols => cols.map(c => `"${String(c).replace(/"/g, '""')}"`).join(',')).join('\n')
-  const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-  const a = document.createElement('a')
-  a.href = url; a.download = '不良处置清单.csv'; a.click()
-  URL.revokeObjectURL(url)
+  const me = getUser()
+  const names: Record<string, string> = me?.username ? { [me.username]: me.name || me.username } : {}
+  const lines = rows.value.map(r => [
+    r.ncr_no, r.sn, r.wo_no || '', r.station || '', r.fail_code || '',
+    statusLabel(r.status), names[r.operator] || r.operator || '', formatTime(r.created_at),
+  ])
+  downloadXlsx([head, ...lines], 'NCR不良处置清单.xlsx', 'NCR清单', [0, 1, 2, 3])
 }
 
 onMounted(load)

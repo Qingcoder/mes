@@ -157,7 +157,7 @@ import { useRoute } from 'vue-router'
 import { api, friendlyError, getUser } from '../api'
 import { sharedPerms } from '../stores/permStore'
 import { useProductProfiles } from '../composables/useProductProfiles'
-import { dedupe, downloadSnTemplate, normalizeSns, parseSnFile } from '../utils/import'
+import { dedupe, downloadSnTemplate, downloadXlsx, normalizeSns, parseSnFile } from '../utils/import'
 
 const route = useRoute()
 const selectedCode = ref('')
@@ -333,13 +333,10 @@ async function removeSn(sn: string) {
 }
 function copySn(sn: string) { void navigator.clipboard?.writeText(sn) }
 function exportSn() {
-  const csv = ['序列号', ...allRows.value.map((r: any) => r.sn)].join('\n')
-  const url = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = `${selectedCode.value || '产品'}-序列号清单.csv`
-  link.click()
-  URL.revokeObjectURL(url)
+  downloadXlsx(
+    [['序列号'], ...allRows.value.map((r: any) => [r.sn])],
+    `${selectedCode.value || '产品'}-序列号清单.xlsx`, '序列号清单', [0],
+  )
 }
 function downloadTemplate() { downloadSnTemplate() }
 
