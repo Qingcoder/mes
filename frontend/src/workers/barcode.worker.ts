@@ -28,15 +28,29 @@ const DEEP_OPTIONS = {
 type DecodeRequest = {
   id: number
   profile: 'fast' | 'deep'
-  buffer: ArrayBuffer
+  bitmap?: ImageBitmap
+  buffer?: ArrayBuffer
   width: number
   height: number
 }
 
 self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
-  const { id, profile, buffer, width, height } = event.data
+  const { id, profile, bitmap, buffer, width, height } = event.data
   try {
-    const imageData = new ImageData(new Uint8ClampedArray(buffer), width, height)
+    let imageData: ImageData
+    if (bitmap) {
+      const canvas = new OffscreenCanvas(width, height)
+      const ctx = canvas.getContext('2d', { willReadFrequently: true }) as OffscreenCanvasRenderingContext2D | null
+      if (!ctx) throw new Error('no worker canvas')
+      ctx.drawImage(bitmap, 0, 0, width, height)
+      imageData = ctx.getImageData(0, 0, width, height)
+      bitmap.close()
+    } else if (buffer) {
+      imageData = new ImageData(new Uint8ClampedArray(buffer), width, height)
+    } else {
+      throw new Error('no image source')
+    }
+
     const results: any[] = await readBarcodes(imageData, profile === 'fast' ? FAST_OPTIONS : DEEP_OPTIONS)
     const hit = results?.[0]
     ;(self as any).postMessage({
@@ -44,6 +58,7 @@ self.onmessage = async (event: MessageEvent<DecodeRequest>) => {
       result: hit?.text ? { text: String(hit.text), format: String(hit.format || 'WASM识别') } : null,
     })
   } catch {
+    try { bitmap?.close() } catch { /* 已关闭 */ }
     ;(self as any).postMessage({ id, result: null })
   }
 }

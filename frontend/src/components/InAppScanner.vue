@@ -79,6 +79,7 @@ let misses = 0
 let decoded = false
 let lastText = ''
 let lastAt = 0
+let nativeFailures = 0
 
 const SUPPORTED_FORMATS = [
   BarcodeFormat.CODE_128, BarcodeFormat.CODE_39, BarcodeFormat.CODE_93,
@@ -196,40 +197,47 @@ async function decodeWithNative(source: CanvasImageSource): Promise<{ text: stri
   try {
     const codes = await detector.detect(source)
     const hit = codes?.[0]
-    if (hit?.rawValue) return { text: String(hit.rawValue), format: String(hit.format || '原生识别') }
+    if (hit?.rawValue) {
+      nativeFailures = 0
+      return { text: String(hit.rawValue), format: String(hit.format || '原生识别') }
+    }
   } catch { /* 设备不支持该格式时回退 WASM */ }
+  nativeFailures++
   return null
 }
 
 async function decodeWithWasm(
-  canvas: HTMLCanvasElement,
+  source: HTMLCanvasElement | ImageBitmap,
   profile: 'fast' | 'deep' = 'deep',
 ): Promise<{ text: string; format: string } | null> {
   try {
-    const ctx = canvas.getContext('2d', { willReadFrequently: true })
-    if (!ctx) return null
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
     const worker = getWasmWorker()
-    if (worker) {
-      const fallbackCopy = new ImageData(new Uint8ClampedArray(imageData.data), imageData.width, imageData.height)
-      const id = ++wasmRequestId
-      const result = await new Promise<{ text: string; format: string } | null>((resolve) => {
-        wasmPending.set(id, resolve)
-        const buffer = imageData.data.buffer as ArrayBuffer
-        worker.postMessage(
-          { id, profile, buffer, width: imageData.width, height: imageData.height },
-          [buffer],
-        )
-      })
-      if (result) return result
-      const results: any[] = await readBarcodes(fallbackCopy, DEEP_OPTIONS)
+    const id = ++wasmRequestId
+    const result = await new Promise<{ text: string; format: string } | null>((resolve) => {
+      wasmPending.set(id, resolve)
+      if (worker && source instanceof ImageBitmap) {
+        const width = source.width
+        const height = source.height
+        worker.postMessage({ id, profile, bitmap: source, width, height }, [source])
+      } else {
+        const canvas = source as HTMLCanvasElement
+        const ctx = canvas.getContext('2d', { willReadFrequently: true })
+        if (!ctx || !worker) { resolve(null); return }
+        const buffer = ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer as ArrayBuffer
+        worker.postMessage({ id, profile, buffer, width: canvas.width, height: canvas.height }, [buffer])
+      }
+    })
+    if (result) return result
+
+    // 快速档不做主线程深度兜底，避免实时扫码越跑越慢；只有图片/相册深度档才兜底。
+    if (profile === 'deep' && source instanceof HTMLCanvasElement) {
+      const ctx = source.getContext('2d', { willReadFrequently: true })
+      if (!ctx) return null
+      const imageData = ctx.getImageData(0, 0, source.width, source.height)
+      const results: any[] = await readBarcodes(imageData, DEEP_OPTIONS)
       const hit = results?.[0]
       if (hit?.text) return { text: String(hit.text), format: String(hit.format || 'WASM识别') }
-      return null
     }
-    const results: any[] = await readBarcodes(imageData, DEEP_OPTIONS)
-    const hit = results?.[0]
-    if (hit?.text) return { text: String(hit.text), format: String(hit.format || 'WASM识别') }
   } catch { /* WASM 解码失败，继续下一档 */ }
   return null
 }
@@ -253,13 +261,12 @@ function enhance(data: ImageData, binary = false) {
   }
 }
 
-function drawVideoFrame(enhanced = false): HTMLCanvasElement | null {
+function videoCrop() {
   const video = videoEl.value
   if (!video || !video.videoWidth || !video.videoHeight) return null
   const vw = video.videoWidth
   const vh = video.videoHeight
   let sx = 0, sy = 0, sw = vw, sh = vh
-
   const videoRect = video.getBoundingClientRect()
   const frameRect = frameEl.value?.getBoundingClientRect()
   if (videoRect.width && videoRect.height && frameRect) {
@@ -273,14 +280,33 @@ function drawVideoFrame(enhanced = false): HTMLCanvasElement | null {
     sw = Math.min(vw - sx, frameRect.width / scale)
     sh = Math.min(vh - sy, frameRect.height / scale)
   }
-
   const zoom = Math.max(0.25, Math.min(2, 960 / Math.max(sw, sh, 1)))
+  return { video, sx, sy, sw, sh, width: Math.max(1, Math.round(sw * zoom)), height: Math.max(1, Math.round(sh * zoom)) }
+}
+
+async function createVideoBitmap(): Promise<ImageBitmap | null> {
+  const crop = videoCrop()
+  if (!crop || typeof createImageBitmap !== 'function') return null
+  try {
+    return await createImageBitmap(crop.video, crop.sx, crop.sy, crop.sw, crop.sh, {
+      resizeWidth: crop.width,
+      resizeHeight: crop.height,
+      resizeQuality: 'low',
+    })
+  } catch {
+    return null
+  }
+}
+
+function drawVideoFrame(enhanced = false): HTMLCanvasElement | null {
+  const crop = videoCrop()
+  if (!crop) return null
   const canvas = document.createElement('canvas')
-  canvas.width = Math.max(1, Math.round(sw * zoom))
-  canvas.height = Math.max(1, Math.round(sh * zoom))
+  canvas.width = crop.width
+  canvas.height = crop.height
   const ctx = canvas.getContext('2d', { willReadFrequently: true })
   if (!ctx) return null
-  ctx.drawImage(video, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height)
+  ctx.drawImage(crop.video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, canvas.width, canvas.height)
   if (enhanced) {
     const data = ctx.getImageData(0, 0, canvas.width, canvas.height)
     enhance(data)
@@ -313,13 +339,14 @@ async function decodeFrame() {
   if (!video || video.readyState < 2) return
   decoding = true
   try {
-    const raw = drawVideoFrame(false)
-    if (!raw) return
-    if (acceptHit(await decodeWithNative(raw))) return
-    if (acceptHit(await decodeWithWasm(raw, 'fast'))) return
+    // 原生识别直接用 video，不做画布转换，最快。
+    if (nativeFailures < 3 && acceptHit(await decodeWithNative(video))) return
+
+    const bitmap = await createVideoBitmap()
+    if (bitmap && acceptHit(await decodeWithWasm(bitmap, 'fast'))) return
 
     // 连续失败后每隔几帧再做一次增强识别，避免每帧都跑重计算。
-    if (misses > 6 && misses % 3 === 0) {
+    if (misses > 6 && misses % 4 === 0) {
       const enhanced = drawVideoFrame(true)
       if (enhanced && acceptHit(await decodeWithWasm(enhanced, 'deep'))) return
     }
@@ -345,6 +372,7 @@ async function start() {
   diagnostic.value = ''
   misses = 0
   decoded = false
+  nativeFailures = 0
   lastText = ''
   if (!window.isSecureContext) {
     error.value = '实时相机需要 HTTPS；当前页面不是安全上下文，请点击“拍照识别”或“相册”。'
