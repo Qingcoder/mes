@@ -344,10 +344,13 @@ def lan_info():
                 ips.append(ip)
     except Exception:
         pass
+    secure_base = f"https://{ips[0]}:8443" if ips else ""
     return {
         "ips": ips,
         "loginUrls": [f"http://{ip}:8007/login" for ip in ips],
         "recommended": f"http://{ips[0]}:8007" if ips else "",
+        "secureBase": secure_base,
+        "secureLoginUrls": [f"https://{ip}:8443/m/login" for ip in ips],
     }
 
 

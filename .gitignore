@@ -14,6 +14,7 @@ venv/
 backend/uploads/
 backend/.token_secret
 .token_secret
+backend/certs/
 *.bak_single_admin_*
 
 # ---- 前端 ----

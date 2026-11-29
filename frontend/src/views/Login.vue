@@ -106,7 +106,8 @@ async function createQr() {
     let origin = window.location.origin
     try {
       const info = await api.lanInfo()
-      if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
+      if (info.secureBase) origin = info.secureBase
+      else if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
     } catch { /* 局域网信息不可用时退回当前域名 */ }
     const url = `${origin}/scan-approve?sid=${encodeURIComponent(qrSid)}`
     qrDataUrl.value = await QRCode.toDataURL(url, { width: 220, margin: 1, color: { dark: '#1E2126', light: '#FFFFFF' } })
@@ -137,6 +138,7 @@ function switchMode(next: 'qr' | 'password') {
 }
 
 onMounted(() => {
+  if (route.query.force === '1') clearToken()
   if (route.query.mode === 'qr') switchMode('qr')
   if (String(route.query.auto || '') === '1' && !getToken()) {
     username.value = 'admin'

@@ -181,7 +181,7 @@
             </div>
             <span class="access-role">当前角色 {{ roleName(accessPerson?.role) }}</span>
           </div>
-          <p class="access-note">角色带来的权限为「继承」，不可在此修改；仅「单独授权」项可勾选调整。保存后以本次勾选为准，清空全部勾选可恢复跟随角色。</p>
+          <p class="access-note">角色带来的权限为「继承」，始终保留且不可在此取消；仅「单独授权」项可勾选调整。清空单独授权可恢复为仅跟随角色。</p>
           <div v-for="group in groupedAllPerms" :key="group.name" class="perm-group-block">
             <b>{{ group.name }}</b>
             <div class="perm-grid">
@@ -734,7 +734,8 @@ async function renderQr() {
   let origin = window.location.origin
   try {
     const info = await api.lanInfo()
-    if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
+    if (info.secureBase) origin = info.secureBase
+    else if (info.ips?.length) origin = `http://${info.ips[0]}:${window.location.port || 8007}`
   } catch { /* 局域网信息不可用时退回当前域名 */ }
   const params = new URLSearchParams({
     account: String(qrPerson.value.username || ''),

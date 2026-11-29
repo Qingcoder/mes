@@ -212,7 +212,7 @@ export const api = {
   changeAccountPassword: (currentPassword: string, newPassword: string) =>
     req<any>('/api/account/password', { currentPassword, newPassword }, 'POST'),
   qrCreate: () => req<{ sid: string; ttl: number }>('/api/qr/create', {}),
-  lanInfo: () => req<{ ips: string[]; loginUrls: string[]; recommended: string }>('/api/lan-info'),
+  lanInfo: () => req<{ ips: string[]; loginUrls: string[]; recommended: string; secureBase?: string; secureLoginUrls?: string[] }>('/api/lan-info'),
   qrStatus: (sid: string) => req<{ status: string; user?: CurrentUser & { token?: string } }>(`/api/qr/status?sid=${encodeURIComponent(sid)}`),
   qrConfirm: (sid: string) => req(`/api/qr/confirm?sid=${encodeURIComponent(sid)}`, {}),
   products: () => req<any[]>('/api/products'),

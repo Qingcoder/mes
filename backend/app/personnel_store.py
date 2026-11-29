@@ -79,11 +79,16 @@ def get_permission_override(username: str) -> Optional[List[str]]:
 
 
 def effective_permissions(db, username: str, role: str) -> List[str]:
-    override = get_permission_override(username)
-    if override is not None:
-        return override
+    """生效权限 = 角色默认权限 ∪ 人员单独授权。
+
+    人员级覆盖只允许加权，不允许反向收紧角色权限，避免历史覆盖数据把一线账号权限锁死。
+    """
     from . import models
-    return [row.perm_code for row in db.query(models.RolePermission).filter_by(role_code=role).all()]
+    role_perms = [row.perm_code for row in db.query(models.RolePermission).filter_by(role_code=role).all()]
+    override = get_permission_override(username)
+    if override is None:
+        return role_perms
+    return sorted(set(role_perms) | set(override))
 
 
 def assignable_permission_codes() -> set[str]:
