@@ -3,10 +3,10 @@
     <header class="m-head">
       <button class="m-back" type="button" @click="router.push('/m/stations')">‹</button>
       <b>{{ stationLabel }}</b>
-      <span class="m-user">{{ (user?.name || '操')[0] }}</span>
+      <button class="m-user" type="button" aria-label="个人资料" @click="profileOpen = true">{{ user?.avatar || (user?.name || user?.username || '操')[0] }}</button>
     </header>
     <div class="m-meta">
-      操作员 {{ operator || '—' }} · 今日已收 {{ stats.received }} · 待测 {{ stats.pending }} · 通过 {{ stats.passed }} · 不良 {{ stats.failed }}
+      {{ displayName }} · 今日已收 {{ stats.received }} · 待测 {{ stats.pending }} · 通过 {{ stats.passed }} · 不良 {{ stats.failed }}
     </div>
 
     <div class="m-body">
@@ -19,15 +19,25 @@
       </div>
 
       <section class="m-card">
-        <h2>扫描或输入序列号后回车</h2>
-        <div class="m-sn-row">
-          <span class="m-barcode">▥</span>
+        <h2>扫描或输入序列号</h2>
+        <div class="m-sn-row" :class="{ invalid: sn.length > 0 && !snValid }">
+          <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5v14M8 5v14M12 5v14M16 5v14M20 5v14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M2 8h2M2 12h2M2 16h2M20 8h2M20 12h2M20 16h2" stroke="currentColor" stroke-width="1.5"/></svg>
           <input v-model="sn" placeholder="请输入或扫码序列号" @keyup.enter="validate" />
-          <button type="button" class="m-sn-btn" aria-label="识别序列号" @click="scanTarget = 'main'; scanner?.open()">⌗</button>
+          <button type="button" class="m-sn-btn" aria-label="扫描序列号" @click="scanTarget = 'main'; scanner?.open()">
+            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg>
+          </button>
+          <button type="button" class="m-sn-confirm" :disabled="!sn.trim() || saving" @click="validate">查询</button>
         </div>
+        <p class="m-input-hint" :class="{ ok: snValid, bad: sn.length > 0 && !snValid }">
+          {{ sn.length === 0 ? '支持扫码枪、相机扫码或手动输入；空格/横杠会自动去除' : (snValid ? '格式正确，可执行查询' : `序列号应为 16 位字母或数字，当前 ${sn.length} 位`) }}
+        </p>
         <div class="m-scan-btns">
-          <button type="button" @click="scanTarget = 'main'; scanner?.open()">◉ 相机扫码</button>
-          <button type="button" @click="scanTarget = 'main'; scanner?.open()">▧ 照片识别</button>
+          <button type="button" class="primary" @click="scanTarget = 'main'; scanner?.open()">
+            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8V5h3M17 5h3v3M20 16v3h-3M7 19H4v-3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M8 12h8" stroke="currentColor" stroke-width="2"/></svg>扫码
+          </button>
+          <button type="button" @click="scanTarget = 'main'; scanner?.open(true)">
+            <svg class="m-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="18" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12.5" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 6l1.5-2h5L16 6" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>相册识别
+          </button>
         </div>
         <p v-if="successMsg" class="m-ok">✓ {{ successMsg }}</p>
         <p v-if="errorMsg" class="m-fail">! 序列号校验未通过<br /><small>{{ errorMsg }}</small></p>
@@ -118,7 +128,7 @@
         </div>
         <label>新序列号</label>
         <div class="m-new-row">
-          <input v-model="replaceNewSn" placeholder="16 位序列号" />
+          <input v-model="replaceNewSn" placeholder="16 位序列号" @keyup.enter="submitReplace" />
           <button type="button" @click="generateSn('replace')">↻</button>
           <button type="button" @click="scanTarget = 'replace'; scanner?.open()">⌗</button>
         </div>
@@ -156,6 +166,7 @@
     </div>
 
     <InAppScanner ref="scanner" @result="onScan" />
+    <MobileAccountProfile :visible="profileOpen" @close="profileOpen = false" />
   </div>
 </template>
 
@@ -164,12 +175,15 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, getUser } from '../api'
 import InAppScanner from '../components/InAppScanner.vue'
+import MobileAccountProfile from '../components/MobileAccountProfile.vue'
 
 const route = useRoute()
 const router = useRouter()
 const user = getUser()
 const stationCode = String(route.params.code || 'OP10')
 const operator = ref('')
+const operatorName = ref('')
+const profileOpen = ref(false)
 const flow = ref<{ code: string; name: string }[]>([])
 const products = ref<{ code: string; name: string }[]>([])
 const repair = ref<{ code: string; name: string } | null>(null)
@@ -200,6 +214,9 @@ const stationLabel = computed(() => {
   return hit ? `${hit.code} ${hit.name}` : stationCode
 })
 const currentIndex = computed(() => Math.max(0, flow.value.findIndex(item => item.code === stationCode)))
+const displayName = computed(() => operatorName.value || user?.name || operator.value || user?.username || '—')
+const normalizedSn = computed(() => String(sn.value || '').normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase())
+const snValid = computed(() => /^[A-Z0-9]{16}$/.test(normalizedSn.value))
 
 function shortTime(value?: string) {
   if (!value) return '—'
@@ -223,6 +240,7 @@ async function loadContext() {
   try {
     const ctx: any = await api.firstStationContext()
     operator.value = ctx.operator || ''
+    operatorName.value = ctx.operator_name || user?.name || ctx.operator || ''
     flow.value = ctx.flow || []
     products.value = ctx.products || []
     repair.value = ctx.repair || null
@@ -233,10 +251,14 @@ async function loadContext() {
   } catch (e: any) { setError(e, '站点信息加载失败') }
 }
 async function validate() {
-  const code = sn.value.trim().toUpperCase()
+  const code = normalizedSn.value
   sn.value = code
   errorMsg.value = ''; successMsg.value = ''
   if (!code) return
+  if (!snValid.value) {
+    errorMsg.value = `序列号格式不正确：应为 16 位字母或数字，当前 ${code.length} 位。请去掉空格、横杠后重试。`
+    return
+  }
   saving.value = true
   try {
     const result: any = await api.firstStationResolve(code)
@@ -262,7 +284,9 @@ async function createUnit() {
 async function submitReplace() {
   saving.value = true
   try {
-    const unit: any = await api.firstStationReplace({ oldSn: current.value?.sn, newSn: replaceNewSn.value.trim().toUpperCase(), reason: replaceReason.value, remark: replaceRemark.value })
+    const newSn = String(replaceNewSn.value || '').normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
+    if (!/^[A-Z0-9]{16}$/.test(newSn)) { errorMsg.value = '新序列号应为 16 位字母或数字，请去掉空格、横杠后重试'; return }
+    const unit: any = await api.firstStationReplace({ oldSn: current.value?.sn, newSn, reason: replaceReason.value, remark: replaceRemark.value })
     current.value = unit; branch.value = 'existing'; replaceOpen.value = false
     sn.value = unit.sn; successMsg.value = '换标成功，新标已接续原记录'; errorMsg.value = ''
   } catch (e: any) { setError(e, '换标失败') }
@@ -287,13 +311,13 @@ async function submitNcr() {
   finally { saving.value = false }
 }
 async function onScan(payload: { text: string }) {
-  const code = (payload.text || '').trim()
+  const code = String(payload.text || '').normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
   if (!code) return
   if (scanTarget.value === 'replace') {
-    replaceNewSn.value = code.toUpperCase()
+    replaceNewSn.value = code
     return
   }
-  if (code.toUpperCase() === 'PASS' || code.toUpperCase().startsWith('PASS:')) {
+  if (code === 'PASS' || code.startsWith('PASS:')) {
     if (branch.value === 'existing') await pass()
     else errorMsg.value = '请先扫描序列号，再扫通过码'
     return
@@ -309,7 +333,7 @@ onMounted(loadContext)
 .m-head { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #fff; border-bottom: 1px solid #ECEEF0; position: sticky; top: 0; z-index: 5; }
 .m-head b { font-size: 16px; color: #242629; }
 .m-back { border: 0; background: transparent; font-size: 28px; color: #242629; cursor: pointer; line-height: 1; }
-.m-user { width: 30px; height: 30px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+.m-user { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; font-size: 13px; cursor: pointer; }
 .m-meta { font-size: 12px; color: #6B7076; padding: 12px 18px; line-height: 1.6; }
 .m-body { padding: 0 18px; display: grid; gap: 14px; }
 .m-brand { display: flex; align-items: center; gap: 8px; margin: 0 0 2px; }
@@ -318,12 +342,20 @@ onMounted(loadContext)
 .m-brand b { font-size: 14px; font-weight: 800; color: #3A3D40; }
 .m-card { background: #fff; border-radius: 14px; padding: 18px; box-shadow: 0 2px 10px rgba(20,24,31,.05); }
 .m-card h2 { font-size: 16px; color: #242629; margin-bottom: 14px; }
-.m-sn-row { display: flex; align-items: center; gap: 8px; border: 1px solid #DCDFE3; border-radius: 9px; padding: 5px 6px 5px 12px; }
-.m-barcode { color: #D81E2E; font-size: 18px; }
-.m-sn-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 15px; }
+.m-sn-row { display: flex; align-items: center; gap: 8px; border: 1px solid #E6E8EB; border-radius: 10px; padding: 5px 6px 5px 10px; background: #F8F9FA; }
+.m-sn-row.invalid { border-color: #E61736; background: #FFF7F6; }
+.m-icon { width: 20px; height: 20px; flex: none; }
+.m-barcode { color: #D81E2E; }
+.m-sn-row input { flex: 1; min-width: 0; border: 0; outline: none; font-size: 16px; background: transparent; font-family: Consolas, Menlo, monospace; }
+.m-sn-confirm { border: 0; border-radius: 7px; background: #242629; color: #fff; padding: 0 12px; height: 36px; font-size: 13px; cursor: pointer; }
+.m-sn-confirm:disabled { opacity: .45; cursor: not-allowed; }
+.m-input-hint { margin-top: 7px; font-size: 11px; color: #8C9199; }
+.m-input-hint.ok { color: #1A7A4C; }
+.m-input-hint.bad { color: #E61736; }
 .m-sn-btn { width: 40px; height: 38px; border: 0; border-radius: 7px; background: #D81E2E; color: #fff; font-size: 18px; cursor: pointer; }
 .m-scan-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
-.m-scan-btns button { height: 38px; border: 1px solid #E61736; border-radius: 8px; background: #fff; color: #D81E2E; font-size: 13px; cursor: pointer; }
+.m-scan-btns button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border: 1px solid #E61736; border-radius: 9px; background: #fff; color: #D81E2E; font-size: 14px; font-weight: 600; cursor: pointer; }
+.m-scan-btns button.primary { background: #E61736; border-color: #E61736; color: #fff; }
 .m-ok { margin-top: 12px; padding: 10px; border-radius: 8px; background: #E8F4EE; color: #1A7A4C; font-size: 13px; }
 .m-ok.silent { margin-top: 0; }
 .m-fail { margin-top: 12px; padding: 10px 12px; border-radius: 8px; background: #FDECEA; color: #D81E2E; font-size: 14px; font-weight: 700; line-height: 1.6; }

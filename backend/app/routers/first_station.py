@@ -152,6 +152,7 @@ def context(
     ).order_by(models.WorkOrder.id.desc()).first()
     return {
         "operator": account.username,
+        "operator_name": account.name or account.username,
         "wo": {
             "wo_no": wo.wo_no if wo else "",
             "product": wo.product if wo else "",

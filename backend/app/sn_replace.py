@@ -6,6 +6,7 @@
 - 连续多次替换形成链条，可按任一 SN 查到完整替换链。
 """
 import re
+import unicodedata
 from typing import Any, Dict, List, Optional
 
 from sqlalchemy.orm import Session
@@ -16,7 +17,9 @@ SN_RE = re.compile(r"^[A-Z0-9]{16}$")
 
 
 def normalize_sn(value: Any) -> str:
-    return str(value or "").strip().upper()
+    text = unicodedata.normalize("NFKC", str(value or ""))
+    text = re.sub(r"[\s\-_—]+", "", text)
+    return text.upper()
 
 
 def valid_sn(value: Any) -> bool:

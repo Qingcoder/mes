@@ -3,17 +3,18 @@
     <header class="m-head">
       <button class="m-back" type="button" @click="router.back()">‹</button>
       <b>选择作业站点</b>
-      <span class="m-user">◎</span>
+      <button class="m-user" type="button" aria-label="个人资料" @click="profileOpen = true">{{ user?.avatar || (user?.name || '操')[0] }}</button>
     </header>
     <p class="m-lead">根据当前账号权限，可作业以下站点</p>
 
-    <div class="m-person">
-      <span class="m-avatar">{{ (user?.name || '操')[0] }}</span>
-      <div>
-        <small>操作员 {{ user?.name || '—' }}</small>
-        <b>{{ wo?.wo_no || '—' }} · {{ wo?.product || '—' }}</b>
-      </div>
-    </div>
+    <button class="m-person" type="button" @click="profileOpen = true">
+      <span class="m-avatar">{{ user?.avatar || (user?.name || user?.username || '操')[0] }}</span>
+      <span class="m-person-main">
+        <b>{{ user?.name || user?.username || '—' }}</b>
+        <small>{{ wo?.wo_no || '—' }} · {{ wo?.product || '—' }}</small>
+      </span>
+      <span class="m-person-chevron">›</span>
+    </button>
 
     <template v-if="stations.length">
       <button
@@ -41,6 +42,7 @@
 
     <p v-if="error" class="m-error">{{ error }}</p>
     <p class="m-count">共 {{ stations.length }} 个授权站点</p>
+    <MobileAccountProfile :visible="profileOpen" @close="profileOpen = false" />
   </div>
 </template>
 
@@ -48,12 +50,14 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { api, getUser } from '../api'
+import MobileAccountProfile from '../components/MobileAccountProfile.vue'
 
 const router = useRouter()
 const user = getUser()
 const wo = ref<any>(null)
 const flow = ref<any[]>([])
 const error = ref('')
+const profileOpen = ref(false)
 const stations = computed(() => flow.value.map(item => ({
   id: String(item.id || ''),
   code: String(item.code || item.id || ''),
@@ -77,9 +81,11 @@ function choose(item: { id: string; code: string }) {
 .m-head { height: 58px; display: flex; align-items: center; justify-content: space-between; padding: 0 18px; background: #fff; border-bottom: 1px solid #ECEEF0; }
 .m-head b { font-size: 16px; color: #242629; }
 .m-back { border: 0; background: transparent; font-size: 28px; color: #242629; cursor: pointer; line-height: 1; }
-.m-user { font-size: 18px; color: #6B7076; }
+.m-user { width: 30px; height: 30px; border: 0; border-radius: 50%; background: #E8EAED; color: #4A4E52; font-size: 13px; font-weight: 700; display: grid; place-items: center; cursor: pointer; }
 .m-lead { font-size: 13px; color: #8B8F94; padding: 16px 18px 10px; }
-.m-person { display: flex; align-items: center; gap: 12px; margin: 0 18px 16px; padding: 14px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(20,24,31,.05); }
+.m-person { width: calc(100% - 36px); display: flex; align-items: center; gap: 12px; margin: 0 18px 16px; padding: 14px; background: #fff; border: 0; border-radius: 12px; box-shadow: 0 2px 8px rgba(20,24,31,.05); text-align: left; cursor: pointer; }
+.m-person-main { flex: 1; min-width: 0; }
+.m-person-chevron { color: #D81E2E; font-size: 20px; }
 .m-avatar { width: 44px; height: 44px; border-radius: 50%; background: #E8EAED; color: #4A4E52; display: grid; place-items: center; font-weight: 700; }
 .m-person small { display: block; font-size: 12px; color: #8B8F94; margin-bottom: 4px; }
 .m-person b { font-size: 14px; color: #242629; }

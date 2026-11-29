@@ -8,7 +8,7 @@
       <div><b>戴盟</b><b>机器人</b></div>
     </div>
     <h1>戴盟生产管理平台</h1>
-    <p class="m-sub">{{ scannedUser ? '操作员端 · 扫码快捷登录' : '操作员端 · 站点过站' }}</p>
+    <p class="m-sub">{{ scannedUser ? '移动端 · 扫码快捷登录' : '移动端 · 站点过站' }}</p>
 
     <template v-if="!scannedUser">
       <div class="m-card">
@@ -41,9 +41,8 @@
         <h2 class="m-confirm-title">已识别账户</h2>
         <p class="m-confirm-name">{{ scannedUser.name }}</p>
         <p class="m-confirm-account">{{ scannedUser.username }}</p>
-        <span class="m-role-chip">{{ scannedUser.roleName }}（{{ scannedUser.role }}）</span>
         <div class="m-divider"></div>
-        <p class="m-confirm-ask">确认以该账号登录操作员端？</p>
+        <p class="m-confirm-ask">确认以该账号登录移动端？</p>
         <p v-if="msg" class="m-err">{{ msg }}</p>
       </div>
       <button class="m-btn primary m-confirm-btn" type="button" :disabled="loading" @click="confirmQr">
