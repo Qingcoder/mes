@@ -1,7 +1,7 @@
 <template>
   <div>
     <div class="grid g2">
-      <div class="card">
+      <div v-if="canCreate" class="card">
         <h2>新建工单</h2>
         <div class="field">
           <label>工单号（自动生成）</label>
@@ -56,7 +56,7 @@
         <button class="btn primary" @click="create">建单</button>
       </div>
 
-      <div class="card">
+      <div v-if="canImport" class="card">
         <h2>导入序列号清单</h2>
         <p class="sub">支持单条录入、批量粘贴或上传表格；重复序列号自动跳过</p>
         <div class="field"><label>选择工单</label><select v-model="importWO"><option value="">请选择</option><option v-for="w in wos" :key="w.id" :value="w.id">{{ w.wo_no }} · {{ w.product }}</option></select></div>
@@ -131,8 +131,9 @@
 
 <script setup lang="ts">
 import { computed, reactive, ref, onMounted, onUnmounted, watch } from 'vue'
+import { sharedPerms } from '../stores/permStore'
 import { useRoute } from 'vue-router'
-import { api } from '../api'
+import { api, getUser } from '../api'
 import type { FlowOption, WoFlowSelection } from '../types/flow'
 import { dedupe, downloadSnTemplate, normalizeSns, parseSnFile, validateSns } from '../utils/import'
 
@@ -142,6 +143,9 @@ const products = ref<any[]>([])
 const productProfiles = ref<any[]>([])
 // 只有带档案的产品才能建单：产品↔站点的关联写在产品档案里
 const profileProducts = computed(() => productProfiles.value.filter((p: any) => p.hasProfile !== false))
+const isAdmin = computed(() => getUser()?.role === 'admin')
+const canCreate = computed(() => isAdmin.value || sharedPerms.value.includes('wo:create'))
+const canImport = computed(() => isAdmin.value || sharedPerms.value.includes('sn:import'))
 const wos = ref<any[]>([])
 const detail = ref<any>(null)
 const msg = ref(''); const msgOk = ref(true)

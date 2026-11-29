@@ -19,11 +19,8 @@ router = APIRouter(
     prefix="/api", tags=["角色管理"], dependencies=[Depends(auth.current_account)],
 )
 
-# 新建自定义角色默认继承的权限（与 main.DEFAULT_ROLE_PERMS 保持一致）
-DEFAULT_PERM_CODES = [
-    "wo:view", "wo:create", "sn:import", "station:op",
-    "rework:op", "pack:op", "query:view",
-]
+# 新建自定义角色默认继承一线作业岗权限（与 main.DEFAULT_ROLE_PERMS 保持一致）
+DEFAULT_PERM_CODES = ["station:op", "rework:op", "pack:op"]
 
 def perm_mode_code(permissions) -> str:
     """按权限项数量生成 PM 数码；顺序无关，未知权限不再被静默忽略。"""

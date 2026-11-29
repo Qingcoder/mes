@@ -86,11 +86,19 @@ PERMISSIONS = [
 ROLE_PERMS = {
     "admin": [c for c, _, _ in PERMISSIONS],
 }
-# 新建自定义角色的默认权限集（不含系统管理权限）
-DEFAULT_ROLE_PERMS = [
-    "wo:view", "wo:create", "sn:import", "station:op",
-    "rework:op", "pack:op", "query:view",
-]
+# 新建自定义角色默认按一线作业岗授权，不含主管/查看/管理类权限。
+DEFAULT_ROLE_PERMS = ["station:op", "rework:op", "pack:op"]
+
+# 岗位权限包：新建角色可按需从模板起步，再由管理员微调。
+ROLE_TEMPLATE_PERMS = {
+    "作业岗": ["station:op", "rework:op", "pack:op"],
+    "主管岗": ["dashboard:view", "wo:view", "wo:create", "sn:import", "query:view"],
+    "质量岗": ["quality:manage", "query:view"],
+    "管理岗": [
+        "person:manage", "machine:manage", "material:manage", "method:manage",
+        "environment:manage", "system:user:manage", "system:role:manage", "system:access:manage",
+    ],
+}
 
 
 def _grant_perms(db: Session, role_code: str, perm_codes):
@@ -113,24 +121,19 @@ def ensure_default_permissions(db: Session):
 
     _grant_perms(db, "admin", ROLE_PERMS["admin"])
 
-    # 修复既有操作员角色：历史数据把管理类权限下放给了一线账号，且缺少 station:op，
-    # 手机端会在 /api/first-station/context 被 403 拦截。仅在该角色仍缺 station:op 时纠偏。
+    # 修复既有操作员角色：一线账号不应持有建单/导入/查询/看板/管理类权限。
     operator_role = db.query(models.Role).filter_by(code="role_001").first()
     if operator_role:
-        operator_perms = {
-            r.perm_code for r in db.query(models.RolePermission)
-            .filter_by(role_code="role_001").all()
+        stale_perms = {
+            "person:manage", "machine:manage", "material:manage",
+            "method:manage", "environment:manage",
+            "wo:view", "wo:create", "sn:import", "query:view", "dashboard:view",
         }
-        if "station:op" not in operator_perms:
-            stale_manage = {
-                "person:manage", "machine:manage", "material:manage",
-                "method:manage", "environment:manage",
-            }
-            db.query(models.RolePermission).filter(
-                models.RolePermission.role_code == "role_001",
-                models.RolePermission.perm_code.in_(stale_manage),
-            ).delete(synchronize_session=False)
-            _grant_perms(db, "role_001", DEFAULT_ROLE_PERMS)
+        db.query(models.RolePermission).filter(
+            models.RolePermission.role_code == "role_001",
+            models.RolePermission.perm_code.in_(stale_perms),
+        ).delete(synchronize_session=False)
+        _grant_perms(db, "role_001", DEFAULT_ROLE_PERMS)
 
     # 工单站点序列统一使用站点编码，避免中文名与编码混用导致过滤不稳定。
     from . import process_design_store
@@ -296,6 +299,24 @@ def require_auth(account: models.Account = Depends(auth.current_account)):
     return account
 
 
+def require_perm(code: str):
+    """主链路接口权限守卫：管理员放行，其余账号按生效权限点校验。"""
+    def dependency(
+        account: models.Account = Depends(auth.current_account),
+        db: Session = Depends(get_db),
+    ):
+        if account.role == "admin":
+            return account
+        from . import personnel_store
+        effective = set(personnel_store.effective_permissions(db, account.username, account.role))
+        if code not in effective:
+            names = {c: n for c, n, _ in PERMISSIONS}
+            label = names.get(code, code)
+            raise HTTPException(403, f"当前账号无「{label}」权限")
+        return account
+    return dependency
+
+
 # ---- 登录 ----
 @app.post("/api/login", response_model=LoginOut)
 def login(body: LoginIn, db: Session = Depends(get_db)):
@@ -431,7 +452,7 @@ def relation_options(db: Session = Depends(get_db)):
     return relation_store.options(db)
 
 
-@app.post("/api/wos", response_model=WOLine, dependencies=[Depends(require_auth)])
+@app.post("/api/wos", response_model=WOLine, dependencies=[Depends(require_perm("wo:create"))])
 def create_wo(body: WOIn, db: Session = Depends(get_db)):
     wo_no = _next_wo_no(db)
     # 流程组合：多选流程 → 按选择顺序合并站点序列；未传 flows 时保持单流程老行为。
@@ -464,7 +485,7 @@ def create_wo(body: WOIn, db: Session = Depends(get_db)):
     return relation_store.enrich_work_order(WOLine.from_orm(wo).dict(), db)
 
 
-@app.get("/api/wos", response_model=List[WOLine], dependencies=[Depends(require_auth)])
+@app.get("/api/wos", response_model=List[WOLine], dependencies=[Depends(require_perm("wo:view"))])
 def list_wos(db: Session = Depends(get_db)):
     return [relation_store.enrich_work_order(WOLine.from_orm(wo).dict(), db)
             for wo in db.query(models.WorkOrder).order_by(models.WorkOrder.id.desc()).all()]
@@ -513,7 +534,7 @@ def get_wo(wo_id: int, db: Session = Depends(get_db)):
 
 
 # ---- SN 导入 ----
-@app.post("/api/wos/{wo_id}/sns", dependencies=[Depends(require_auth)])
+@app.post("/api/wos/{wo_id}/sns", dependencies=[Depends(require_perm("sn:import"))])
 def import_sns(wo_id: int, body: SNImportIn, db: Session = Depends(get_db)):
     wo = db.get(models.WorkOrder,wo_id)
     if not wo:
@@ -646,7 +667,7 @@ def replace_sn(body: SnReplaceIn, db: Session = Depends(get_db)):
     }
 
 
-@app.post("/api/station", dependencies=[Depends(require_auth)])
+@app.post("/api/station", dependencies=[Depends(require_perm("station:op"))])
 def station(body: StationIn, db: Session = Depends(get_db)):
     u = db.query(models.Unit).filter_by(sn=body.sn).first()
     if not u:
@@ -724,7 +745,7 @@ def station(body: StationIn, db: Session = Depends(get_db)):
 
 
 # ---- 返修回当前站 ----
-@app.post("/api/wos/{wo_id}/sns/{sn}/rework", dependencies=[Depends(require_auth)])
+@app.post("/api/wos/{wo_id}/sns/{sn}/rework", dependencies=[Depends(require_perm("rework:op"))])
 def rework(wo_id: int, sn: str, db: Session = Depends(get_db)):
     u = db.query(models.Unit).filter_by(sn=sn, wo_id=wo_id).first()
     if not u:
@@ -746,7 +767,7 @@ def rework(wo_id: int, sn: str, db: Session = Depends(get_db)):
 
 
 # ---- 包装出库 ----
-@app.post("/api/pack", dependencies=[Depends(require_auth)])
+@app.post("/api/pack", dependencies=[Depends(require_perm("pack:op"))])
 def pack(body: PackIn, db: Session = Depends(get_db)):
     units = db.query(models.Unit).filter(models.Unit.sn.in_(body.sns)).all()
     if len(units) != len(set(body.sns)):
@@ -776,7 +797,7 @@ def pack(body: PackIn, db: Session = Depends(get_db)):
 
 
 # ---- 查询 ----
-@app.get("/api/query/sn/{sn}", dependencies=[Depends(require_auth)])
+@app.get("/api/query/sn/{sn}", dependencies=[Depends(require_perm("query:view"))])
 def query_sn(sn: str, db: Session = Depends(get_db)):
     from . import sn_replace
 
@@ -793,7 +814,7 @@ def query_sn(sn: str, db: Session = Depends(get_db)):
     }
 
 
-@app.get("/api/query/wo/{wo_id}", dependencies=[Depends(require_auth)])
+@app.get("/api/query/wo/{wo_id}", dependencies=[Depends(require_perm("query:view"))])
 def query_wo(wo_id: int, db: Session = Depends(get_db)):
     wo = db.get(models.WorkOrder,wo_id)
     if not wo:
@@ -808,7 +829,7 @@ def query_wo(wo_id: int, db: Session = Depends(get_db)):
     }
 
 
-@app.get("/api/query/box/{box_no}", dependencies=[Depends(require_auth)])
+@app.get("/api/query/box/{box_no}", dependencies=[Depends(require_perm("query:view"))])
 def query_box(box_no: str, db: Session = Depends(get_db)):
     box = db.query(models.Box).filter_by(box_no=box_no).first()
     if not box:
