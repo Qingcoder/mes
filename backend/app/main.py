@@ -339,6 +339,7 @@ def account_qr_login(body: AccountQrLoginIn, db: Session = Depends(get_db)):
     a = db.query(models.Account).filter_by(username=username).first()
     if not a:
         return LoginOut(ok=False, msg="二维码对应账号不存在")
+    write_audit(db, a.username, "account.qr_login", a.username, "账户码登录", commit=True)
     return LoginOut(
         ok=True, token=auth.create_token(a.username, a.role),
         username=a.username, name=a.name or a.username, role=a.role,

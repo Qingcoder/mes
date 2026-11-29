@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T17:33:33.724306Z",
+  "updatedAt": "2026-11-29T07:25:15.088755Z",
   "groups": [
     {
       "id": "grp_main_flow",
@@ -27,7 +27,98 @@
       "description": "",
       "workInstruction": "",
       "params": [],
-      "failCodes": [],
+      "failCodes": [
+        {
+          "code": "NG-ALL-STA-OTHER-001",
+          "name": "外观划伤",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "表面划伤、磕碰或压痕"
+        },
+        {
+          "code": "NG-ALL-STA-OTHER-005",
+          "name": "螺丝松动",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "紧固件未锁紧或扭矩不足"
+        },
+        {
+          "code": "NG-ALL-STA-OTHER-006",
+          "name": "其他不良",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "未归入上述类别的不良现象"
+        },
+        {
+          "code": "NG-ALL-STA-OTHER-004",
+          "name": "功能不良",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "通电、通信或动作异常"
+        },
+        {
+          "code": "NG-ALL-STA-OTHER-003",
+          "name": "标签错误",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "标签内容、方向或粘贴位置错误"
+        },
+        {
+          "code": "NG-ALL-STA-OTHER-002",
+          "name": "装配偏位",
+          "productCode": "",
+          "productName": "通用",
+          "stationCode": "",
+          "stationName": "通用",
+          "repairMethod": "其他",
+          "description": "装配位置偏移、配合不到位"
+        },
+        {
+          "code": "NG-P0001-OP10-REPLACE-001",
+          "name": "双目取流失败",
+          "productCode": "P0001",
+          "productName": "V2.5无本体数采夹爪",
+          "stationCode": "OP10",
+          "stationName": "V2.5夹爪测试",
+          "repairMethod": "更换部件",
+          "description": "数目取视频流无法成功，报错失败，维修更换双面或者检查线束"
+        },
+        {
+          "code": "NG-P0001-OP10-CLEAN-001",
+          "name": "残胶脏污多余标签",
+          "productCode": "P0001",
+          "productName": "V2.5无本体数采夹爪",
+          "stationCode": "OP10",
+          "stationName": "V2.5夹爪测试",
+          "repairMethod": "清洁处理",
+          "description": "清理外观面的残胶脏污或者多余标签等"
+        },
+        {
+          "code": "NG-P0001-OP10-SOFTWARE-001",
+          "name": "固件不一致",
+          "productCode": "P0001",
+          "productName": "V2.5无本体数采夹爪",
+          "stationCode": "OP10",
+          "stationName": "V2.5夹爪测试",
+          "repairMethod": "软件处理",
+          "description": "固件版本不同，需要更新到指定版本"
+        }
+      ],
       "returnStationId": "",
       "paramFiles": [],
       "relatedProducts": [

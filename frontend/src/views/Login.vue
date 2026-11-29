@@ -10,8 +10,7 @@
     <h1 class="login-title">戴盟生产管理平台</h1>
     <p class="login-subtitle">请使用系统分配的账号登录</p>
     <div class="auth-tabs">
-      <button type="button" :class="{ active: mode === 'qr' }" @click="switchMode('qr')">扫码登录</button>
-      <button type="button" :class="{ active: mode === 'password' }" @click="switchMode('password')">账号登录</button>
+      <button type="button" class="active">账号登录</button>
     </div>
     <QrLoginPanel v-if="mode === 'qr'" :qr-data-url="qrDataUrl" :message="qrMessage" @refresh="createQr" />
     <PasswordLoginForm
@@ -139,7 +138,6 @@ function switchMode(next: 'qr' | 'password') {
 
 onMounted(() => {
   if (route.query.force === '1') clearToken()
-  if (route.query.mode === 'qr') switchMode('qr')
   if (String(route.query.auto || '') === '1' && !getToken()) {
     username.value = 'admin'
     password.value = '123456'

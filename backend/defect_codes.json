@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T06:00:00.000000Z",
+  "updatedAt": "2026-11-29T07:24:24.724173Z",
   "items": [
     {
       "id": "defect_0001",
@@ -31,8 +31,8 @@
       "enabled": true,
       "createdBy": "system",
       "createdAt": "2026-11-28T06:00:00.000000Z",
-      "updatedBy": "system",
-      "updatedAt": "2026-11-28T06:00:00.000000Z"
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:18:24.280765Z"
     },
     {
       "id": "defect_0003",
@@ -47,8 +47,8 @@
       "enabled": true,
       "createdBy": "system",
       "createdAt": "2026-11-28T06:00:00.000000Z",
-      "updatedBy": "system",
-      "updatedAt": "2026-11-28T06:00:00.000000Z"
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:18:27.242187Z"
     },
     {
       "id": "defect_0004",
@@ -63,8 +63,8 @@
       "enabled": true,
       "createdBy": "system",
       "createdAt": "2026-11-28T06:00:00.000000Z",
-      "updatedBy": "system",
-      "updatedAt": "2026-11-28T06:00:00.000000Z"
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:18:29.691476Z"
     },
     {
       "id": "defect_0005",
@@ -97,6 +97,54 @@
       "createdAt": "2026-11-28T06:00:00.000000Z",
       "updatedBy": "system",
       "updatedAt": "2026-11-28T06:00:00.000000Z"
+    },
+    {
+      "id": "defect_0007",
+      "code": "NG-P0001-OP10-REPLACE-001",
+      "name": "双目取流失败",
+      "productCode": "P0001",
+      "productName": "V2.5无本体数采夹爪",
+      "stationCode": "OP10",
+      "stationName": "V2.5夹爪测试",
+      "repairMethod": "更换部件",
+      "description": "数目取视频流无法成功，报错失败，维修更换双面或者检查线束",
+      "enabled": true,
+      "createdBy": "admin",
+      "createdAt": "2026-11-29T07:22:20.485428Z",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:22:20.485432Z"
+    },
+    {
+      "id": "defect_0008",
+      "code": "NG-P0001-OP10-CLEAN-001",
+      "name": "残胶脏污多余标签",
+      "productCode": "P0001",
+      "productName": "V2.5无本体数采夹爪",
+      "stationCode": "OP10",
+      "stationName": "V2.5夹爪测试",
+      "repairMethod": "清洁处理",
+      "description": "清理外观面的残胶脏污或者多余标签等",
+      "enabled": true,
+      "createdBy": "admin",
+      "createdAt": "2026-11-29T07:23:47.966404Z",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:23:47.966406Z"
+    },
+    {
+      "id": "defect_0009",
+      "code": "NG-P0001-OP10-SOFTWARE-001",
+      "name": "固件不一致",
+      "productCode": "P0001",
+      "productName": "V2.5无本体数采夹爪",
+      "stationCode": "OP10",
+      "stationName": "V2.5夹爪测试",
+      "repairMethod": "软件处理",
+      "description": "固件版本不同，需要更新到指定版本",
+      "enabled": true,
+      "createdBy": "admin",
+      "createdAt": "2026-11-29T07:24:24.724167Z",
+      "updatedBy": "admin",
+      "updatedAt": "2026-11-29T07:24:24.724170Z"
     }
   ]
 }

@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T17:33:33Z",
+  "updatedAt": "2026-11-29T07:25:15Z",
   "edges": [
     {
       "sourceKind": "equipment",
@@ -39,6 +39,30 @@
       "targetCode": "GRIPPER"
     },
     {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "equipment",
+      "targetCode": "EQ0001"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "person",
+      "targetCode": "夹爪"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "product",
+      "targetCode": "P0001"
+    },
+    {
+      "sourceKind": "workOrder",
+      "sourceCode": "WO-20261129-001",
+      "targetKind": "station",
+      "targetCode": "OP10"
+    },
+    {
       "sourceKind": "station",
       "sourceCode": "OP10",
       "targetKind": "equipment",
@@ -91,30 +115,6 @@
       "sourceCode": "OP30",
       "targetKind": "product",
       "targetCode": "P0002"
-    },
-    {
-      "sourceKind": "workOrder",
-      "sourceCode": "WO-20261129-001",
-      "targetKind": "equipment",
-      "targetCode": "EQ0001"
-    },
-    {
-      "sourceKind": "workOrder",
-      "sourceCode": "WO-20261129-001",
-      "targetKind": "person",
-      "targetCode": "夹爪"
-    },
-    {
-      "sourceKind": "workOrder",
-      "sourceCode": "WO-20261129-001",
-      "targetKind": "product",
-      "targetCode": "P0001"
-    },
-    {
-      "sourceKind": "workOrder",
-      "sourceCode": "WO-20261129-001",
-      "targetKind": "station",
-      "targetCode": "OP10"
     }
   ]
 }
