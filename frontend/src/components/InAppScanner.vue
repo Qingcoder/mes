@@ -98,7 +98,7 @@ prepareZXingModule({
   } as any,
 })
 
-const WASM_OPTIONS = {
+const DEEP_OPTIONS = {
   tryHarder: true,
   tryRotate: true,
   tryInvert: true,
@@ -106,6 +106,30 @@ const WASM_OPTIONS = {
   formats: ['AllReadable'],
   maxNumberOfSymbols: 1,
 } as any
+
+let wasmWorker: Worker | null = null
+let wasmRequestId = 0
+const wasmPending = new Map<number, (result: { text: string; format: string } | null) => void>()
+
+function getWasmWorker(): Worker | null {
+  if (wasmWorker) return wasmWorker
+  try {
+    wasmWorker = new Worker(new URL('../workers/barcode.worker.ts', import.meta.url), { type: 'module' })
+    wasmWorker.onmessage = (event: MessageEvent<{ id: number; result: { text: string; format: string } | null }>) => {
+      const resolve = wasmPending.get(event.data.id)
+      if (!resolve) return
+      wasmPending.delete(event.data.id)
+      resolve(event.data.result)
+    }
+    wasmWorker.onerror = () => {
+      wasmPending.forEach(resolve => resolve(null))
+      wasmPending.clear()
+    }
+  } catch {
+    wasmWorker = null
+  }
+  return wasmWorker
+}
 
 function decodeHints(): Map<DecodeHintType, any> {
   return new Map([
@@ -177,12 +201,33 @@ async function decodeWithNative(source: CanvasImageSource): Promise<{ text: stri
   return null
 }
 
-async function decodeWithWasm(canvas: HTMLCanvasElement): Promise<{ text: string; format: string } | null> {
+async function decodeWithWasm(
+  canvas: HTMLCanvasElement,
+  profile: 'fast' | 'deep' = 'deep',
+): Promise<{ text: string; format: string } | null> {
   try {
     const ctx = canvas.getContext('2d', { willReadFrequently: true })
     if (!ctx) return null
     const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height)
-    const results: any[] = await readBarcodes(imageData, WASM_OPTIONS)
+    const worker = getWasmWorker()
+    if (worker) {
+      const fallbackCopy = new ImageData(new Uint8ClampedArray(imageData.data), imageData.width, imageData.height)
+      const id = ++wasmRequestId
+      const result = await new Promise<{ text: string; format: string } | null>((resolve) => {
+        wasmPending.set(id, resolve)
+        const buffer = imageData.data.buffer as ArrayBuffer
+        worker.postMessage(
+          { id, profile, buffer, width: imageData.width, height: imageData.height },
+          [buffer],
+        )
+      })
+      if (result) return result
+      const results: any[] = await readBarcodes(fallbackCopy, DEEP_OPTIONS)
+      const hit = results?.[0]
+      if (hit?.text) return { text: String(hit.text), format: String(hit.format || 'WASM识别') }
+      return null
+    }
+    const results: any[] = await readBarcodes(imageData, DEEP_OPTIONS)
     const hit = results?.[0]
     if (hit?.text) return { text: String(hit.text), format: String(hit.format || 'WASM识别') }
   } catch { /* WASM 解码失败，继续下一档 */ }
@@ -229,7 +274,7 @@ function drawVideoFrame(enhanced = false): HTMLCanvasElement | null {
     sh = Math.min(vh - sy, frameRect.height / scale)
   }
 
-  const zoom = Math.max(sw, sh) < 800 ? 2 : 1
+  const zoom = Math.max(0.25, Math.min(2, 960 / Math.max(sw, sh, 1)))
   const canvas = document.createElement('canvas')
   canvas.width = Math.max(1, Math.round(sw * zoom))
   canvas.height = Math.max(1, Math.round(sh * zoom))
@@ -271,12 +316,12 @@ async function decodeFrame() {
     const raw = drawVideoFrame(false)
     if (!raw) return
     if (acceptHit(await decodeWithNative(raw))) return
-    if (acceptHit(await decodeWithWasm(raw))) return
+    if (acceptHit(await decodeWithWasm(raw, 'fast'))) return
 
-    const enhanced = drawVideoFrame(true)
-    if (enhanced) {
-      if (acceptHit(await decodeWithWasm(enhanced))) return
-      if (acceptHit(await decodeWithJs(enhanced))) return
+    // 连续失败后每隔几帧再做一次增强识别，避免每帧都跑重计算。
+    if (misses > 6 && misses % 3 === 0) {
+      const enhanced = drawVideoFrame(true)
+      if (enhanced && acceptHit(await decodeWithWasm(enhanced, 'deep'))) return
     }
     misses++
     hint.value = gradedHint(misses)
@@ -290,7 +335,7 @@ function scheduleScan() {
   scanTimer = window.setTimeout(async () => {
     await decodeFrame()
     scheduleScan()
-  }, 260)
+  }, 180)
 }
 
 async function start() {
