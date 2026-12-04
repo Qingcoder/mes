@@ -417,12 +417,13 @@ function openScanner() {
 async function onSearchScanResult(payload: { text: string; format: string }) {
   const text = (payload?.text || '').trim()
   if (!text) return
-  searchText.value = text
-  searchType.value = /^[A-Z0-9]{16}$/.test(text) && availableSearchTypes.value.some(t => t.value === 'sn')
-    ? 'sn'
-    : /^(WO|RW|AS)-/i.test(text) && availableSearchTypes.value.some(t => t.value === 'wo')
-      ? 'wo'
-      : 'all'
+  // 柔性识别：容忍带分隔符 / 小写的 SN（与过站入口同一归一化口径）
+  const snCandidate = text.normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
+  const isSn = /^[A-Z0-9]{16}$/.test(snCandidate) && availableSearchTypes.value.some(t => t.value === 'sn')
+  const isWo = /^(WO|RW|AS)-/i.test(text) && availableSearchTypes.value.some(t => t.value === 'wo')
+  // SN 用归一化值检索（后端按大写无分隔存储），工单/其他保留原样
+  searchText.value = isSn ? snCandidate : text
+  searchType.value = isSn ? 'sn' : isWo ? 'wo' : 'all'
   searchOpen.value = true
   await runSearch()
 }

@@ -171,7 +171,7 @@
       </div>
     </div>
 
-    <InAppScanner ref="scanner" @result="onScan" />
+    <InAppScanner ref="scanner" normalize="sn" @result="onScan" />
     <MobileAccountProfile :visible="profileOpen" @close="profileOpen = false" />
   </div>
 </template>

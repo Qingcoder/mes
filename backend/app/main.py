@@ -455,6 +455,15 @@ _QR_TTL = 300  # 5 分钟
 _qr_sessions: dict = {}  # sid -> {status, created, user}
 
 
+def _port_listening(host: str, port: int, timeout: float = 0.25) -> bool:
+    """探测本机端口是否真的在监听，避免下发打不开的地址。"""
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
+
+
 @app.get("/api/lan-info")
 def lan_info():
     """返回可用于手机访问的局域网地址，登录页/二维码生成时使用。"""
@@ -466,13 +475,18 @@ def lan_info():
                 ips.append(ip)
     except Exception:
         pass
-    secure_base = f"https://{ips[0]}:8443" if ips else ""
+    # 用本机回环探测 8443 是否真在监听，未监听则不下发 HTTPS 地址
+    secure_ok = _port_listening("127.0.0.1", 8443)
+    secure_base = f"https://{ips[0]}:8443" if (ips and secure_ok) else ""
     return {
         "ips": ips,
         "loginUrls": [f"http://{ip}:8007/login" for ip in ips],
         "recommended": f"http://{ips[0]}:8007" if ips else "",
         "secureBase": secure_base,
-        "secureLoginUrls": [f"https://{ip}:8443/m/login" for ip in ips],
+        "secureLoginUrls": [f"https://{ip}:8443/m/login" for ip in ips] if secure_ok else [],
+        "secureAvailable": secure_ok,
+        "httpBase": f"http://{ips[0]}:8007" if ips else "",
+        "note": "" if secure_ok else "未检测到 8443 的 HTTPS 服务，已降级为 HTTP；此模式下实时预览扫码不可用，请用拍照识别或相册。",
     }
 
 

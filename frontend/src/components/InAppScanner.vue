@@ -46,14 +46,22 @@
 </template>
 
 <script setup lang="ts">
-import { nextTick, onUnmounted, ref } from 'vue'
+import { nextTick, onUnmounted, onMounted, ref } from 'vue'
 import { BarcodeFormat, BrowserMultiFormatReader } from '@zxing/browser'
 import { DecodeHintType } from '@zxing/library'
 import { prepareZXingModule, readBarcodes } from 'zxing-wasm/reader'
 
+const props = withDefaults(defineProps<{
+  /** 连续扫码：命中后不关闭，短暂锁定后自动复位等待下一件 */
+  continuous?: boolean
+  /** 出口归一化：sn = NFKC + 去分隔符 + 大写；none = 原样透传 */
+  normalize?: 'sn' | 'none'
+}>(), { continuous: false, normalize: 'none' })
+
 const emit = defineEmits<{
   (e: 'result', payload: { text: string; format: string }): void
   (e: 'close'): void
+  (e: 'metrics', payload: { engine: string; ms: number; misses: number }): void
 }>()
 
 const visible = ref(false)
@@ -108,6 +116,22 @@ const DEEP_OPTIONS = {
   maxNumberOfSymbols: 1,
 } as any
 
+const scanStats = { attempts: 0, hits: 0, byEngine: { native: 0, wasmFast: 0, wasmDeep: 0, js: 0 } as Record<string, number> }
+
+/** 统一复位扫码状态：修复「相册识别在相机成功一次后永久失效」 */
+function resetScanState() {
+  decoded = false
+  lastText = ''
+  lastAt = 0
+  misses = 0
+  nativeFailures = 0
+  decoding = false
+  hint.value = ''
+  hintTone.value = 'default'
+  diagnostic.value = ''
+  error.value = ''
+}
+
 let wasmWorker: Worker | null = null
 let wasmRequestId = 0
 const wasmPending = new Map<number, (result: { text: string; format: string } | null) => void>()
@@ -125,6 +149,9 @@ function getWasmWorker(): Worker | null {
     wasmWorker.onerror = () => {
       wasmPending.forEach(resolve => resolve(null))
       wasmPending.clear()
+      // 自愈：终止并置空实例，下次调用重建，避免解码永久停摆
+      try { wasmWorker?.terminate() } catch { /* 已终止 */ }
+      wasmWorker = null
     }
   } catch {
     wasmWorker = null
@@ -140,14 +167,37 @@ function decodeHints(): Map<DecodeHintType, any> {
   return hints
 }
 
-function completeScan(text: string, format: string) {
+function normalizeOut(raw: string): string {
+  const text = String(raw || '').trim()
+  if (props.normalize !== 'sn') return text
+  // 统一出口归一化：全角转半角、去分隔符、转大写（与 SN 校验口径一致）
+  return text.normalize('NFKC').replace(/[\s\-_—]+/g, '').toUpperCase()
+}
+
+function completeScan(rawText: string, format: string) {
+  if (!rawText) return
+  const text = normalizeOut(rawText)
   if (!text) return
   try { navigator.vibrate?.(60) } catch { /* 不支持振动时忽略 */ }
   hint.value = '识别成功'
   hintTone.value = 'success'
   diagnostic.value = `引擎：${format}`
+  scanStats.hits++
   emit('result', { text, format })
-  window.setTimeout(close, 120)
+  if (props.continuous) {
+    // 连续模式：锁 800ms 防重复触发同一码，然后自动复位等下一件
+    window.setTimeout(() => {
+      if (!visible.value) return
+      decoded = false
+      lastText = ''
+      lastAt = 0
+      hint.value = '请扫描下一个条码'
+      hintTone.value = 'default'
+      diagnostic.value = ''
+    }, 800)
+  } else {
+    window.setTimeout(close, 120)
+  }
 }
 
 function acceptHit(hit: { text: string; format: string } | null) {
@@ -214,7 +264,13 @@ async function decodeWithWasm(
     const worker = getWasmWorker()
     const id = ++wasmRequestId
     const result = await new Promise<{ text: string; format: string } | null>((resolve) => {
-      wasmPending.set(id, resolve)
+      // 超时兜底：3s 未回包视为失败并清理 pending，防止 decoding 永久为 true
+      const timer = window.setTimeout(() => {
+        if (!wasmPending.has(id)) return
+        wasmPending.delete(id)
+        resolve(null)
+      }, 3000)
+      wasmPending.set(id, (v) => { window.clearTimeout(timer); resolve(v) })
       if (worker && source instanceof ImageBitmap) {
         const width = source.width
         const height = source.height
@@ -338,17 +394,40 @@ async function decodeFrame() {
   const video = videoEl.value
   if (!video || video.readyState < 2) return
   decoding = true
+  const startedAt = performance.now()
   try {
-    // 原生识别直接用 video，不做画布转换，最快。
-    if (nativeFailures < 3 && acceptHit(await decodeWithNative(video))) return
+    scanStats.attempts++
+    // 统一生成取景框裁剪位图：原生与 WASM 共用，避免整幅画面多码同框时 codes[0] 误取
+    let bitmap: ImageBitmap | null = null
+    try { bitmap = await createVideoBitmap() } catch { bitmap = null }
 
-    const bitmap = await createVideoBitmap()
-    if (bitmap && acceptHit(await decodeWithWasm(bitmap, 'fast'))) return
+    if (nativeFailures < 3) {
+      if (acceptHit(await decodeWithNative(bitmap || video))) {
+        scanStats.byEngine.native++
+        try { bitmap?.close() } catch { /* 已释放 */ }
+        emit('metrics', { engine: 'native', ms: Math.round(performance.now() - startedAt), misses })
+        return
+      }
+    }
+
+    if (bitmap) {
+      // 所有权转移给 worker，转移后本地不可再 close
+      if (acceptHit(await decodeWithWasm(bitmap, 'fast'))) {
+        scanStats.byEngine.wasmFast++
+        emit('metrics', { engine: 'wasmFast', ms: Math.round(performance.now() - startedAt), misses })
+        return
+      }
+      bitmap = null
+    }
 
     // 连续失败后每隔几帧再做一次增强识别，避免每帧都跑重计算。
     if (misses > 6 && misses % 4 === 0) {
       const enhanced = drawVideoFrame(true)
-      if (enhanced && acceptHit(await decodeWithWasm(enhanced, 'deep'))) return
+      if (enhanced && acceptHit(await decodeWithWasm(enhanced, 'deep'))) {
+        scanStats.byEngine.wasmDeep++
+        emit('metrics', { engine: 'wasmDeep', ms: Math.round(performance.now() - startedAt), misses })
+        return
+      }
     }
     misses++
     hint.value = gradedHint(misses)
@@ -366,14 +445,13 @@ function scheduleScan() {
 }
 
 async function start() {
+  // 先释放上一路流与定时器，避免重复打开时相机指示灯常亮 / 占用报错
+  stop()
   error.value = ''
   hint.value = '正在启动相机…'
   hintTone.value = 'scanning'
   diagnostic.value = ''
-  misses = 0
-  decoded = false
-  nativeFailures = 0
-  lastText = ''
+  resetScanState()
   if (!window.isSecureContext) {
     error.value = '实时相机需要 HTTPS；当前页面不是安全上下文，请点击“拍照识别”或“相册”。'
     hintTone.value = 'error'
@@ -417,7 +495,8 @@ async function start() {
 
 function pickPhoto(kind: 'camera' | 'album') {
   if (photoBusy.value) return
-  error.value = ''
+  // 弹层内直接点相册/拍照时也要复位，否则上一次命中后的 decoded=true 会挡掉识别
+  resetScanState()
   hintTone.value = 'scanning'
   hint.value = '正在识别图片…'
   const target = kind === 'album' ? albumInput.value : photoInput.value
@@ -459,19 +538,23 @@ async function onPhotoChange(event: Event) {
       return
     }
 
-    const variants = [
-      ['原图', imageToCanvas(image, 'raw')],
-      ['放大', imageToCanvas(image, 'enlarge')],
-      ['灰度增强', imageToCanvas(image, 'gray')],
-      ['二值化', imageToCanvas(image, 'binary')],
+    // 惰性逐档构造：多数情况第一档即命中，避免一次性建 4 张 1600px canvas 撑爆内存
+    const variantDefs = [
+      ['原图', 'raw'],
+      ['放大', 'enlarge'],
+      ['灰度增强', 'gray'],
+      ['二值化', 'binary'],
     ] as const
-    for (const [, canvas] of variants) {
-      if (!canvas) continue
-      if (acceptHit(await decodeWithWasm(canvas))) return
+    for (const [, mode] of variantDefs) {
+      const canvas = imageToCanvas(image, mode)
+      if (canvas && acceptHit(await decodeWithWasm(canvas))) return
     }
-    for (const [label, canvas] of variants) {
+    // JS 兜底仅在 WASM 全档失败后才重建（失败路径，耗时不再是瓶颈）
+    for (const [label, mode] of variantDefs) {
+      const canvas = imageToCanvas(image, mode)
       if (!canvas) continue
       if (acceptHit(await decodeWithJs(canvas))) {
+        scanStats.byEngine.js++
         diagnostic.value = `引擎：JS ZXing · ${label}`
         return
       }
@@ -508,6 +591,9 @@ function stop() {
 }
 
 function open(photoOnly = false) {
+  // 幂等：已打开时不再重复启动相机，避免双路 getUserMedia
+  if (visible.value) return
+  resetScanState()
   visible.value = true
   manualMode.value = false
   manualValue.value = ''
@@ -544,8 +630,22 @@ async function toggleFlash() {
   } catch { error.value = '闪光灯控制失败，请手动增加环境光线' }
 }
 
-defineExpose({ open, close })
-onUnmounted(stop)
+function onVisibilityChange() {
+  if (document.hidden && visible.value) {
+    // 切后台/来电：释放相机，避免占用与发热；切回后由用户点重试
+    stop()
+    hint.value = '已暂停（相机已释放），点“重试”继续'
+    hintTone.value = 'default'
+  }
+}
+
+onMounted(() => document.addEventListener('visibilitychange', onVisibilityChange))
+
+defineExpose({ open, close, getStats: () => ({ ...scanStats, byEngine: { ...scanStats.byEngine } }) })
+onUnmounted(() => {
+  document.removeEventListener('visibilitychange', onVisibilityChange)
+  stop()
+})
 </script>
 
 <style scoped>

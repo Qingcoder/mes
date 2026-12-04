@@ -212,7 +212,7 @@
       </div>
     </main>
 
-    <InAppScanner v-if="!isDesktop" ref="stationScanner" @result="onStationScanResult" />
+    <InAppScanner v-if="!isDesktop" ref="stationScanner" normalize="sn" @result="onStationScanResult" />
 
     <div v-if="replaceOpen" class="modal-mask" @click.self="replaceOpen = false">
       <div class="modal replace-modal" role="dialog" aria-modal="true">

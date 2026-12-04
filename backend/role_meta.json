@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-12-03T07:41:51.500022Z",
+  "updatedAt": "2026-12-04T06:20:01.228742Z",
   "items": {
     "role_004": {
       "avatar": "C",
@@ -273,7 +273,7 @@
     "RB-30748": {
       "avatar": "站",
       "updatedBy": "admin",
-      "updatedAt": "2026-12-01T10:03:08.665423Z",
+      "updatedAt": "2026-12-04T06:20:01.228742Z",
       "combination": {
         "code": "RB-30748",
         "name": "夹爪测试",
@@ -297,7 +297,7 @@
                 "component": "Station",
                 "description": "生产作业",
                 "moduleKey": "method",
-                "selected": false
+                "selected": true
               },
               {
                 "id": "func_rework_op",
@@ -313,7 +313,8 @@
           }
         ],
         "permissions": [
-          "method:manage"
+          "method:manage",
+          "station:op"
         ],
         "routes": [
           {

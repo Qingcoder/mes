@@ -48,3 +48,6 @@ Thumbs.db
 
 srv.err
 srv.log
+
+# 运行时备份快照（数据库/配置回滚用，不进版本库）
+backend/backups/

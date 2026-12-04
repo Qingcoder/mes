@@ -35,7 +35,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
-import { api } from '../api'
+import { api, getToken } from '../api'
 import { sharedPerms } from '../stores/permStore'
 import { isAdminPerms } from '../utils/permission'
 
@@ -92,6 +92,9 @@ function select(s: any) {
 function onDocClick(e: Event) { if (rootEl.value && !rootEl.value.contains(e.target as Node)) open.value = false }
 
 async function load() {
+  // 未登录时不要预取范围：否则登录页会先发一个 401，可能在扫码登录刚写入令牌后
+  // 触发 handleUnauthorized 清空令牌，表现为“扫码后没登进去”。
+  if (!getToken()) return
   try { scope.value = await api.accountScope() } catch { scope.value = { stations: [], products: [], workOrders: [] } }
   if (!currentStation.value && stations.value[0]) currentStation.value = stations.value[0].code
 }

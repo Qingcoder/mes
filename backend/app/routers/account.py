@@ -86,6 +86,12 @@ def account_scope(
     for profile in product_profiles_store.list_profiles():
         profile_by_key[str(profile.get("code") or "").upper()] = profile
         profile_by_key[str(profile.get("name") or "").strip().upper()] = profile
+    # 超管 / 管理角色：站点已全量放行，产品也必须全量，否则手机端“选产品”为空、进不了作业。
+    if is_manager:
+        for profile in product_profiles_store.list_profiles():
+            code = str(profile.get("code") or "").strip().upper()
+            if code:
+                product_codes.add(code)
     for key in sorted(product_codes):
         if not key:
             continue
