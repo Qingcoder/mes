@@ -3,12 +3,11 @@
     <div class="head">
       <div>
         <h2>质量看板</h2>
-        <p class="sub">实时汇总在制状态、良品率、不良类型与过程能力，帮助质量人员快速定位主要问题。</p>
+        <p class="sub">实时汇总在制、质量与过程能力，快速定位主要问题。</p>
       </div>
       <div class="row">
         <span class="live"><i></i>30 秒自动刷新</span>
         <button class="btn" type="button" :disabled="loading" @click="load">{{ loading ? '刷新中…' : '刷新' }}</button>
-        <button class="btn" type="button" @click="router.push('/')">返回首页</button>
       </div>
     </div>
 
@@ -165,10 +164,8 @@
 
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { useRouter } from 'vue-router'
 import { api } from '../api'
 
-const router = useRouter()
 const data = ref<any>(null)
 const loading = ref(false)
 const error = ref('')
@@ -286,12 +283,12 @@ onUnmounted(() => { if (timer) window.clearInterval(timer) })
 .live i { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 3px var(--green-soft); }
 .updated { color: var(--muted); font-size: 11px; text-align: right; margin-top: -8px; }
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.kpi { display: grid; gap: 5px; border-top: 2px solid var(--line); }
+.kpi { display: grid; gap: 3px; border-top: 2px solid var(--line); padding: 12px 14px; }
 .kpi.primary { border-top-color: var(--tech-blue); }
 .kpi.good { border-top-color: var(--green); }
 .kpi.bad { border-top-color: var(--red); }
 .kpi > span { color: var(--muted); font-size: 12px; }
-.kpi > b { font-size: 30px; line-height: 1.1; }
+.kpi > b { font-size: 24px; line-height: 1.1; }
 .kpi > b.warn { color: var(--amber); }
 .kpi em { font-style: normal; font-size: 15px; margin-left: 2px; }
 .kpi small { color: var(--muted); font-size: 11px; }
@@ -350,7 +347,7 @@ onUnmounted(() => { if (timer) window.clearInterval(timer) })
 .bar-copy small { color: var(--muted); }
 .bar-track { height: 7px; background: var(--bg); border-radius: 4px; margin-top: 4px; overflow: hidden; }
 .bar-track i { display: block; height: 100%; background: var(--tech-blue); border-radius: 4px; }
-.empty { color: var(--muted); font-size: 12px; padding: 28px 0; text-align: center; }
+.empty { color: var(--muted); font-size: 12px; padding: 14px 0; text-align: center; }
 @media (max-width: 1100px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .split-grid { grid-template-columns: 1fr; } }
 @media (max-width: 600px) { .head { flex-direction: column; } .kpi-grid { grid-template-columns: 1fr; } .wip-body { grid-template-columns: 1fr; justify-items: center; } .status-list { width: 100%; } .status-row { grid-template-columns: 10px 68px 1fr 30px 40px; } .result-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>

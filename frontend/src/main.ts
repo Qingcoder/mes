@@ -10,6 +10,7 @@ import { stopSpeak } from './utils/voice'
 import {
   APP_ROUTES, validateRouteConfig, findAppRoute, isPublicRoute, firstAllowedPath,
 } from './router/routeConfig'
+import './styles/tokens.css'
 import './style.css'
 
 validateRouteConfig()

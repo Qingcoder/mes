@@ -2,7 +2,7 @@
   <div class="method-page">
     <div class="head">
       <div>
-        <h2>工艺管理 · 站点设计</h2>
+        <h2>{{ qualityTitle }}</h2>
         <p class="sub">先落地站点设计：配置站点布局、工艺参数、作业指导、不良代码与回站关系；当前设计数据尚未替换过站执行配置。</p>
       </div>
       <div class="row">
@@ -25,6 +25,7 @@
           <div class="panel-head">
             <b>站点分组</b>
             <button class="btn sm" type="button" @click="addGroup">新增分组</button>
+      <button class="btn sm" type="button" @click="router.push('/station/library')">前往站点库 ↗</button>
           </div>
           <div v-for="group in sortedGroups" :key="group.id" class="group-block">
             <div class="group-row">
@@ -47,7 +48,7 @@
             </button>
           </div>
           <button class="btn full" type="button" @click="addStation">新增站点</button>
-          <button class="btn full" type="button" @click="openLibrary('manage')">站点库</button>
+          <button class="btn full" type="button" @click="openLibrary('manage')">选择编码（弹窗）</button>
         </aside>
 
         <main class="panel canvas-panel">
@@ -204,7 +205,7 @@
               :max-size="200 * 1024 * 1024"
               :max-files="10"
               label="拖拽文件到此处，或点击选择"
-              hint="任意文件均可作为参考附件；支持断点续传，最大 200MB。"
+              hint="支持任意文件、断点续传，最大 200MB"
               @uploaded="onParamFileUploaded"
               @error="paramFileError = $event"
             />
@@ -543,7 +544,7 @@
                   <div v-if="!stationOptions.products?.length" class="empty-mini">暂无产品</div>
                 </div>
               </div>
-              <div>
+              <div v-if="canEditEquipment">
                 <span>关联设备</span>
                 <div class="option-list">
                   <label v-for="item in stationOptions.equipment" :key="'e-' + item.code">
@@ -597,12 +598,15 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, getUser } from '../api'
+import { sharedPerms } from '../stores/permStore'
+import { hasPerm } from '../utils/permission'
 import { parseDefectCodeFile } from '../utils/import'
 import ResumableUploader from '../components/ResumableUploader.vue'
 
 const router = useRouter()
 const route = useRoute()
+const qualityTitle = computed(() => route.path === '/quality/failcodes' ? '不良代码库' : route.path.startsWith('/quality/') ? '质量基础数据 · 站点分组与布局' : '工艺管理 · 站点设计')
 const config = ref<any>(null)
 const selectedId = ref('')
 const loading = ref(true)
@@ -616,6 +620,11 @@ const drag = reactive({ active: false, id: '', targetId: '', position: '', secti
 let dragPointerId: number | null = null
 let dragHandle: HTMLElement | null = null
 const libraryOpen = ref(false)
+const canEditEquipment = computed(() => {
+  const perms = sharedPerms.value || []
+  const u = getUser()
+  return (u?.role === 'admin') || hasPerm(perms, 'machine:manage')
+})
 const stationEditOpen = ref(false)
 const stationEditError = ref('')
 const stationEditForm = reactive<any>({ id: '', code: '', name: '', type: '', groupId: '', order: 1, enabled: true, failCodes: [], relatedProducts: [], relatedEquipment: [], relatedPersons: [] })
@@ -902,7 +911,12 @@ async function saveStationEdit() {
       .filter((item: any) => item.code && !seen.has(item.code) && seen.add(item.code))
   }
   target.relatedProducts = cleanRelations(stationEditForm.relatedProducts)
-  target.relatedEquipment = cleanRelations(stationEditForm.relatedEquipment)
+  if (canEditEquipment.value) {
+    target.relatedEquipment = cleanRelations(stationEditForm.relatedEquipment)
+  } else {
+    // 模块隐藏：历史设备关系保留不写，重新授权后恢复可见
+    target.relatedEquipment = target.relatedEquipment || []
+  }
   target.relatedPersons = cleanRelations(stationEditForm.relatedPersons)
   const ok = await save('站点编辑已保存')
   if (ok) closeStationEdit()
@@ -1317,15 +1331,39 @@ function move(delta: number) {
   other.order = currentOrder
   markDirty()
 }
-function removeStation() {
+async function removeStation() {
   if (!selected.value) return
-  if (!window.confirm(`确认删除站点 ${selected.value.code}？`)) return
-  const removedId = selected.value.id
-  config.value.stations = config.value.stations.filter((s: any) => s.id !== removedId)
-  config.value.stations.forEach((s: any) => { if (s.returnStationId === removedId) s.returnStationId = '' })
-  if (config.value.settings.repairStationId === removedId) config.value.settings.repairStationId = ''
-  selectedId.value = ''
-  markDirty()
+  const code = String(selected.value.code || '')
+  try {
+    const check: any = await api.stationDeleteCheck(code)
+    const refs = check.references || {}
+    if (!check.canHardDelete && check.canArchive) {
+      if (!window.confirm(`站点 ${code} 已有过站履历，不能硬删。\n将停用归档（保留履历、可重新启用），确认？`)) return
+      const r: any = await api.deleteStation(code, { reason: '有历史履历，停用归档' })
+      notice.value = r.reason || '已停用归档'
+      await reload()
+      return
+    }
+    if (!check.canHardDelete) {
+      const lines = [
+        `站点 ${code} 存在业务引用，不能删除：`,
+        `在制工单 ${(refs.activeWorkOrders || []).length} 条`,
+        `在制 SN ${refs.units || 0} 个`,
+        `未闭环 NCR ${refs.openNcrs || 0} 条`,
+        '',
+        '处理要求：先从工单路线移除 / 过站或改派在制 SN / 关闭 NCR，再回来删除。',
+        '说明：产品 / 设备 / 人员是配置挂靠，删除时自动解除，不需手动清理。',
+      ]
+      error.value = lines.join('\n')
+      return
+    }
+    if (!window.confirm(`确认删除站点 ${code}？删除后不可恢复。`)) return
+    await api.deleteStation(code, { reason: '无引用，硬删' })
+    notice.value = `站点 ${code} 已删除`
+    await reload()
+  } catch (e: any) {
+    error.value = e.message || '删除失败'
+  }
 }
 function removeDragListeners() {
   window.removeEventListener('pointermove', onDragMove)

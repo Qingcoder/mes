@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T15:38:02.009",
+  "updatedAt": "2026-12-03T13:24:01.658",
   "products": [
     {
       "code": "GRIPPER",
@@ -289,7 +289,12 @@
           "name": "V2.9夹爪外参标定工装"
         }
       ],
-      "relatedPersons": []
+      "relatedPersons": [
+        {
+          "code": "夹爪测试员",
+          "name": "卢嘉豪"
+        }
+      ]
     },
     {
       "code": "P0001",
@@ -1282,6 +1287,10 @@
           "name": "数采测试"
         },
         {
+          "code": "OP40",
+          "name": "V2.5夹爪外参标定"
+        },
+        {
           "code": "R100",
           "name": "维修站"
         }
@@ -1290,16 +1299,24 @@
         {
           "code": "EQ0001",
           "name": "V2.5夹爪工装"
+        },
+        {
+          "code": "EQ0005",
+          "name": "V2.5夹爪外参标定工装"
         }
       ],
       "relatedPersons": [
         {
+          "code": "外参标定",
+          "name": "谭羽辰"
+        },
+        {
           "code": "夹爪",
-          "name": "jh"
+          "name": "夹爪"
         },
         {
           "code": "夹爪测试员",
-          "name": "夹爪测试员"
+          "name": "卢嘉豪"
         }
       ]
     },
@@ -2530,6 +2547,38 @@
     {
       "code": "P0004",
       "name": "三代遥操手套",
+      "family": "",
+      "description": "",
+      "batchDate": "",
+      "snRule": {
+        "length": 16,
+        "leftPrefix": "",
+        "rightPrefix": "",
+        "sideBy": "统一 SN 清单"
+      },
+      "sourceFiles": [],
+      "specs": [],
+      "functions": [],
+      "scenarios": [],
+      "sides": [
+        {
+          "key": "sn",
+          "name": "SN 清单",
+          "prefix": "",
+          "fileName": "",
+          "sns": [],
+          "count": 0,
+          "firstSn": "",
+          "lastSn": ""
+        }
+      ],
+      "relatedStations": [],
+      "relatedEquipment": [],
+      "relatedPersons": []
+    },
+    {
+      "code": "P0005",
+      "name": "EGO",
       "family": "",
       "description": "",
       "batchDate": "",

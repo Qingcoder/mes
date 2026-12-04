@@ -146,12 +146,26 @@ def global_search(
                 ))
 
     if "sn" in effective_types:
+        # 业务过站 SN（units）与 SN 库建档（产品资料总表）合并检索，统一跳 SN 详情
+        seen_sn: set[str] = set()
         for u in db.query(models.Unit).all():
             if _hit(needle, u.sn):
+                seen_sn.add(u.sn.upper())
                 items.append(SearchItem(
                     type="sn", id=str(u.id), title=u.sn,
                     subtitle=f"状态 {STATE_LABEL.get(u.state, u.state)}",
                     route="/sn-detail", query={"sn": u.sn}, badge=TYPE_LABEL["sn"],
+                ))
+        for row in product_profiles_store.sn_master_records():
+            sn = str(row.get("sn") or "").strip()
+            if not sn or sn.upper() in seen_sn:
+                continue
+            if _hit(needle, sn):
+                subtitle = "SN 库 · " + (row.get("product") or row.get("productCode") or "")
+                items.append(SearchItem(
+                    type="sn", id=sn, title=sn,
+                    subtitle=subtitle,
+                    route="/sn-detail", query={"sn": sn}, badge=TYPE_LABEL["sn"],
                 ))
 
     if "box" in effective_types:

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="1440" data-canvas-height="900">
+<head>
+<meta charset="utf-8">
+<title>过站页 · 多工单并行队列</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --green-bg:#EAF7EE;
+    --amber:#D97706; --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
+  .app{display:flex;min-height:100vh;}
+
+  .side{width:224px;background:#fff;border-right:1px solid var(--line);flex-shrink:0;}
+  .logo{padding:16px 18px;border-bottom:1px solid var(--line);}
+  .logo img{height:34px;}
+  .menu{padding:12px 10px;}
+  .mi{padding:10px 12px;border-radius:8px;color:var(--ink);margin-bottom:2px;}
+  .mi.active{background:var(--red-bg);color:var(--red);font-weight:600;box-shadow:inset 3px 0 0 var(--red);}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:14px;}
+  .topbar h1{font-size:19px;font-weight:700;}
+  .topbar .crumbs{color:var(--gray-2);font-size:12px;margin-top:3px;}
+  .topbar .right{margin-left:auto;display:flex;align-items:center;gap:14px;}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#D9DEE5;color:#fff;display:flex;align-items:center;justify-content:center;}
+
+  /* 工单切换条 */
+  .wo-tabs{display:flex;gap:10px;padding:16px 24px 0;overflow-x:auto;}
+  .wo-tab{border:1px solid var(--line);background:#fff;border-radius:12px;padding:10px 14px;min-width:210px;cursor:pointer;}
+  .wo-tab.active{border-color:var(--red-line);background:var(--red-bg);}
+  .wo-tab .wo{font-weight:700;font-size:13px;display:flex;align-items:center;gap:8px;}
+  .wo-tab.active .wo{color:var(--red);}
+  .wo-tab .pr{color:var(--gray);font-size:12px;margin-top:3px;}
+  .wo-tab .cnt{margin-left:auto;background:#F2F3F5;border-radius:8px;padding:2px 8px;font-size:12px;color:var(--gray);}
+  .wo-tab.active .cnt{background:var(--red);color:#fff;}
+  .wo-add{border:1px dashed var(--line);border-radius:12px;background:#fff;color:var(--gray);display:flex;align-items:center;justify-content:center;min-width:96px;cursor:pointer;}
+
+  .notice{margin:14px 24px 0;background:var(--blue-bg);color:var(--blue);border-radius:12px;padding:11px 16px;font-size:13px;line-height:1.6;}
+
+  .cols{display:flex;gap:16px;padding:16px 24px 24px;align-items:stretch;}
+  .col{background:#fff;border-radius:var(--radius);padding:18px;}
+  .col-left{width:320px;flex-shrink:0;}
+  .col-mid{flex:1;min-width:0;}
+  .col-right{width:350px;flex-shrink:0;}
+
+  .panel-title{font-size:15px;font-weight:700;margin-bottom:14px;display:flex;align-items:center;gap:8px;}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--red);}
+
+  .scan-box{display:flex;gap:8px;border:1px solid var(--line);border-radius:12px;padding:10px 12px;}
+  .scan-box input{flex:1;border:none;outline:none;font-size:14px;}
+  .scan-btn{width:42px;height:42px;border:none;border-radius:10px;background:var(--red);color:#fff;font-size:18px;cursor:pointer;}
+  .scan-opts{display:flex;gap:10px;margin-top:12px;}
+  .chip-btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;font-size:13px;cursor:pointer;}
+  .stat{display:flex;justify-content:space-between;color:var(--gray);font-size:13px;margin-top:16px;}
+  .stat b{color:var(--green);}
+  .stat .ng b{color:var(--red);}
+
+  .actions{display:flex;gap:12px;margin-top:22px;}
+  .btn{flex:1;border-radius:12px;padding:15px;font-size:16px;font-weight:600;border:1px solid transparent;cursor:pointer;}
+  .btn-pass{background:var(--red);color:#fff;}
+  .btn-ng{background:#fff;border-color:var(--line);color:var(--ink);}
+
+  .sn-card{border:1px solid var(--line);border-radius:14px;padding:16px;}
+  .sn-head{display:flex;align-items:center;gap:8px;}
+  .sn-head .ok{color:var(--green);}
+  .sn-head .opts{margin-left:auto;display:flex;gap:8px;}
+  .mini{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--gray);}
+  .sn-no{font-size:26px;font-weight:700;margin:14px 0;}
+  .status{display:inline-block;background:#FEF3E2;color:var(--amber);border-radius:8px;padding:4px 10px;font-size:12px;}
+  .cur-st{margin-top:14px;background:var(--bg);border-radius:12px;padding:14px;}
+  .cur-st .lab{color:var(--gray-2);font-size:12px;}
+  .cur-st .nm{font-weight:700;margin-top:4px;}
+  .progress{margin-top:14px;color:var(--gray-2);font-size:12px;}
+  .progress .bar{height:6px;background:#F2F3F5;border-radius:4px;margin-top:6px;overflow:hidden;}
+  .progress .bar i{display:block;height:100%;width:0%;background:var(--red);border-radius:4px;}
+
+  /* 待办队列 */
+  .queue{margin-top:18px;}
+  .queue h3{font-size:14px;font-weight:600;margin-bottom:10px;}
+  .q-item{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;cursor:pointer;}
+  .q-item.active{border-color:var(--red-line);background:var(--red-bg);}
+  .q-item .sn{font-weight:600;}
+  .q-item .wo-chip{margin-left:auto;font-size:11px;color:var(--blue);background:var(--blue-bg);border-radius:6px;padding:3px 8px;}
+  .q-item .st{font-size:11px;color:var(--gray-2);width:56px;text-align:right;}
+
+  .flow-item{border:1px solid var(--line);border-radius:12px;padding:13px 14px;margin-bottom:10px;display:flex;align-items:center;gap:10px;}
+  .flow-item .ic{width:30px;height:30px;border-radius:8px;background:#F2F3F5;display:flex;align-items:center;justify-content:center;}
+  .flow-item .nm{font-weight:600;}
+  .flow-item .sub{color:var(--gray-2);font-size:12px;}
+  .flow-item .arrow{margin-left:auto;color:var(--gray-2);}
+
+  .ng-panel{margin-top:18px;border:1px solid var(--line);border-radius:14px;padding:16px;}
+  .ng-panel h3{font-size:14px;font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;}
+  .field{margin-bottom:14px;}
+  .field label{font-size:12px;color:var(--gray);display:block;margin-bottom:6px;}
+  .field select,.field textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-family:inherit;}
+  .field textarea{resize:none;height:70px;}
+  .submit{width:100%;background:var(--red);color:#fff;border:none;border-radius:12px;padding:13px;font-size:15px;font-weight:600;cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="logo"><img src="https://aka.doubaocdn.com/s/PcDqHhVw81" alt="DAIMON ROBOTICS"></div>
+    <nav class="menu">
+      <div class="mi">工单管理</div>
+      <div class="mi active">站点作业</div>
+      <div class="mi">返修回站</div>
+      <div class="mi">装箱出库</div>
+      <div class="mi">数据追溯</div>
+    </nav>
+  </aside>
+
+  <section class="main">
+    <header class="topbar">
+      <div><h1>站点作业</h1><div class="crumbs">生产作业 / 站点作业 · OP20 V2.5外参标定</div></div>
+      <div class="right"><div class="avatar">管</div>admin ▾</div>
+    </header>
+
+    <!-- 多工单切换条 -->
+    <div class="wo-tabs">
+      <div class="wo-tab active">
+        <div class="wo">WO-20261127-001 <span class="cnt">待办 3</span></div>
+        <div class="pr">产品：V2.9 无本体数采夹爪</div>
+      </div>
+      <div class="wo-tab">
+        <div class="wo">WO-20261127-002 <span class="cnt">待办 5</span></div>
+        <div class="pr">产品：V2.5 无本体数采背包</div>
+      </div>
+      <div class="wo-tab">
+        <div class="wo">WO-20261127-003 <span class="cnt">待办 2</span></div>
+        <div class="pr">产品：V2.5 无本体数采夹爪</div>
+      </div>
+      <div class="wo-add">＋ 切换工单</div>
+    </div>
+
+    <div class="notice">
+      同一站点 / 同一人员可同时承接多个工单：顶部切换工单查看该单待办；下方待办队列跨工单聚合本站名下 SN，点选即切为当前处理对象。
+    </div>
+
+    <div class="cols">
+
+      <!-- 左：扫码 -->
+      <div class="col col-left">
+        <div class="panel-title"><span class="dot"></span>扫码过站</div>
+        <div class="scan-box">
+          <span>🔍</span>
+          <input placeholder="扫描或输入 16 位序列号后回车" value="A1B2C3D4E5F6G7H8">
+          <button class="scan-btn">🔍</button>
+        </div>
+        <div class="scan-opts">
+          <button class="chip-btn">扫码 / 拍照识别</button>
+          <button class="chip-btn">相册识别</button>
+        </div>
+        <div class="stat">
+          <span>当前工单：通过 <b>0</b> · 不良 <span class="ng"><b>0</b></span></span>
+          <span>2026-12-01</span>
+        </div>
+        <div class="actions">
+          <button class="btn btn-pass">✓ 通过</button>
+          <button class="btn btn-ng">⚠ 不良</button>
+        </div>
+      </div>
+
+      <!-- 中：当前 SN + 待办队列 -->
+      <div class="col col-mid">
+        <div class="panel-title"><span class="dot"></span>当前序列号</div>
+        <div class="sn-card">
+          <div class="sn-head">
+            <span style="font-weight:700;">当前序列号</span><span class="ok">✓</span>
+            <div class="opts"><span class="mini">语音关</span><span class="mini">替换序列号</span></div>
+          </div>
+          <div class="sn-no">A1B2C3D4E5F6G7H8</div>
+          <div class="status">待过站</div>
+          <div class="cur-st">
+            <div class="lab">当前站</div>
+            <div class="nm">📄 V2.5外参标定 OP20</div>
+          </div>
+          <div class="progress">订单 WO-20261127-001 · 0 / 2 站<div class="bar"><i></i></div></div>
+        </div>
+
+        <div class="queue">
+          <h3>本站待办队列（跨工单聚合 · 8）</h3>
+          <div class="q-item active">
+            <div><div class="sn">A1B2C3D4E5F6G7H8</div><div class="sub" style="color:var(--gray-2);font-size:12px;">GRIPPER · 待过站</div></div>
+            <span class="wo-chip">WO-…001</span><span class="st">待过站</span>
+          </div>
+          <div class="q-item">
+            <div><div class="sn">DAGZ261123000012</div><div class="sub" style="color:var(--gray-2);font-size:12px;">GRIPPER 左件 · 待过站</div></div>
+            <span class="wo-chip">WO-…001</span><span class="st">待过站</span>
+          </div>
+          <div class="q-item">
+            <div><div class="sn">DAGY261123000033</div><div class="sub" style="color:var(--gray-2);font-size:12px;">GRIPPER 右件 · 待过站</div></div>
+            <span class="wo-chip">WO-…001</span><span class="st">待过站</span>
+          </div>
+          <div class="q-item">
+            <div><div class="sn">P0002-SN-20261127-07</div><div class="sub" style="color:var(--gray-2);font-size:12px;">V2.5 背包 · 待过站</div></div>
+            <span class="wo-chip">WO-…002</span><span class="st">待过站</span>
+          </div>
+          <div class="q-item">
+            <div><div class="sn">P0001-SN-20261127-15</div><div class="sub" style="color:var(--gray-2);font-size:12px;">V2.5 夹爪 · 返修回站</div></div>
+            <span class="wo-chip">WO-…003</span><span class="st">返修中</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右：流程 + 不良 -->
+      <div class="col col-right">
+        <div class="panel-title"><span class="dot"></span>工序流程</div>
+        <div class="flow-item"><div class="ic">🕐</div><div><div class="nm">OP20</div><div class="sub">待过站 · V2.5外参标定</div></div><div class="arrow">›</div></div>
+        <div class="flow-item"><div class="ic">🕐</div><div><div class="nm">OP30</div><div class="sub">待过站 · 数采测试</div></div><div class="arrow">›</div></div>
+        <div class="flow-item"><div class="ic">🔧</div><div><div class="nm">R100</div><div class="sub">维修站（不良分流）</div></div><div class="arrow">›</div></div>
+
+        <div class="ng-panel">
+          <h3><span class="dot"></span>不良上报</h3>
+          <div class="field"><label>不良代码</label><select><option>请选择不良代码</option></select></div>
+          <div class="field"><label>备注（选填）</label><textarea placeholder="请输入备注（选填）"></textarea></div>
+          <button class="submit">提交</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+</body>
+</html>

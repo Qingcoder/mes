@@ -6,7 +6,10 @@
           <h2>序列号详情</h2>
           <p class="sub">当前序列号的工单、状态与逐站过站记录</p>
         </div>
-        <button class="btn" @click="router.push('/station')">返回过站</button>
+        <div class="row">
+          <button class="btn" type="button" @click="reassignOpen = true">改派流程 / 转工单</button>
+          <button class="btn" @click="router.push('/station')">返回过站</button>
+        </div>
       </div>
 
       <div v-if="!sn" class="msg err">未获取到序列号，请从过站页点击详情。</div>
@@ -22,6 +25,12 @@
             <div><span>当前站点</span><b>{{ detail.unit.current_station || '—' }}</b></div>
             <div><span>不良代码</span><b class="mono">{{ detail.unit.fail_code || '—' }}</b></div>
             <div><span>箱号</span><b class="mono">{{ detail.unit.box_no || '—' }}</b></div>
+            <div><span>冻结状态</span><b>{{ detail.unit.frozen ? '已冻结' + (detail.unit.frozen_station ? ' · ' + detail.unit.frozen_station : '') : '未冻结' }}</b></div>
+          </div>
+
+          <div v-if="canFreeze" class="freeze-actions">
+            <button v-if="!detail.unit.frozen" class="btn sm" type="button" :disabled="freezing" @click="setFreeze(true)">冻结在当前站</button>
+            <button v-else class="btn sm primary" type="button" :disabled="freezing" @click="setFreeze(false)">解锁</button>
           </div>
 
           <div v-if="(detail.chain || []).length > 1" class="chain-block">
@@ -61,23 +70,48 @@
               </tbody>
             </table>
           </div>
-        </template>
+              <div v-if="reassignOpen" class="modal-mask" @click.self="reassignOpen = false">
+        <div class="modal">
+          <h3>改派流程 / 转工单 · {{ sn }}</h3>
+          <p class="sub">原过站履历保留不可删；改派后 SN 归属切换到新工单。</p>
+          <div class="field"><label>目标工单</label><select v-model="reassignWo"><option value="">请选择</option><option v-for="w in wos" :key="w.id" :value="w.id">{{ w.wo_no }} · {{ w.product }}</option></select></div>
+          <div class="field"><label>接手站（可选）</label><select v-model="reassignStation"><option value="">新流程首站</option><option v-for="code in targetStations" :key="code" :value="code">{{ code }}</option></select></div>
+          <div class="field"><label>改派原因</label><textarea v-model="reassignReason" rows="3" placeholder="必填，写入审计留痕"></textarea></div>
+          <div class="modal-foot">
+            <button class="btn" type="button" @click="reassignOpen = false">取消</button>
+            <button class="btn primary" type="button" :disabled="!reassignWo || !reassignReason.trim() || reassigning" @click="submitReassign">{{ reassigning ? "改派中…" : "确认改派" }}</button>
+          </div>
+        </div>
+      </div>
+
+</template>
       </template>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { api } from '../api'
+import { api, getUser } from '../api'
+import { sharedPerms } from '../stores/permStore'
 
 const route = useRoute()
 const router = useRouter()
 const sn = ref(String(route.query.sn || localStorage.getItem('mes_last_sn') || ''))
 const detail = ref<any>(null)
+const wos = ref<any[]>([])
+const reassignOpen = ref(false)
+const reassignWo = ref<number | ''>('')
+const reassignStation = ref('')
+const reassignReason = ref('')
+const reassigning = ref(false)
+const notice = ref('')
+const targetStations = computed(() => wos.value.find(w => w.id === reassignWo.value)?.stations || [])
 const loading = ref(false)
 const error = ref('')
+const freezing = ref(false)
+const canFreeze = computed(() => getUser()?.role === 'admin' || sharedPerms.value.includes('sn:freeze'))
 
 function fmt(t: string) {
   return t ? new Date(t).toLocaleString('zh-CN', { hour12: false }) : '—'
@@ -97,9 +131,33 @@ function resultText(result: string) {
 async function load() {
   if (!sn.value) return
   loading.value = true; error.value = ''; detail.value = null
-  try { detail.value = await api.unifiedQuerySn(sn.value) }
+  try { detail.value = await api.unifiedQuerySn(sn.value); wos.value = await api.listWO() }
   catch (e: any) { error.value = e.message || '详情加载失败' }
   finally { loading.value = false }
+}
+
+async function setFreeze(frozen: boolean) {
+  if (!sn.value || freezing.value) return
+  freezing.value = true; error.value = ''
+  try {
+    await (frozen ? api.snFreeze(sn.value) : api.snUnfreeze(sn.value))
+    await load()
+  } catch (e: any) { error.value = e.message || '冻结操作失败' }
+  finally { freezing.value = false }
+}
+
+async function submitReassign() {
+  if (!reassignWo.value || !reassignReason.value.trim()) return
+  if (!window.confirm(`确认将 ${sn.value} 改派到新工单？原履历保留，操作将写入审计。`)) return
+  reassigning.value = true
+  try {
+    const r: any = await api.snReassign({ sn: sn.value, newWoId: Number(reassignWo.value), station: reassignStation.value, reason: reassignReason.value })
+    reassignOpen.value = false
+    reassignReason.value = ''
+    notice.value = `已改派：${r.before.wo || '原工单'} → ${r.after.wo}`
+    await load()
+  } catch (e: any) { error.value = e.message || '改派失败' }
+  finally { reassigning.value = false }
 }
 
 onMounted(load)
@@ -112,6 +170,7 @@ onMounted(load)
 .kv div { display: flex; flex-direction: column; gap: 4px; }
 .kv span { color: var(--muted); font-size: 12px; }
 .kv b { color: var(--ink); font-size: 15px; }
+.freeze-actions { display: flex; gap: 8px; flex-wrap: wrap; padding-bottom: 14px; }
 h3 { margin: 8px 0 12px; }
 .chain-block { margin: 10px 0 18px; }
 .chain-block .sub { margin: 0 0 8px; }

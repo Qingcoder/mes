@@ -69,7 +69,7 @@
           <div><label>批次</label><b>{{ current.batch || '未分批' }}</b></div>
           <div><label>产品型号</label><b>{{ current.product || '—' }}</b></div>
           <div><label>当前站</label><b>{{ current.station || 'OP10' }}</b></div>
-          <div><label>建档方式</label><b>{{ (current.history || []).some(h => h.kind === 'replace') ? '换标接续' : '扫码建档' }}</b></div>
+          <div><label>建档方式</label><b>{{ (current.history || []).some((h: any) => h.kind === 'replace') ? '换标接续' : '扫码建档' }}</b></div>
           <div><label>建档时间</label><b>{{ shortTime(current.createdAt) }}</b></div>
         </div>
         <details class="m-history">

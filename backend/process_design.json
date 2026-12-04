@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T07:38:01.999873Z",
+  "updatedAt": "2026-12-03T07:33:40.332633Z",
   "groups": [
     {
       "id": "grp_main_flow",
@@ -136,11 +136,11 @@
       "relatedPersons": [
         {
           "code": "夹爪",
-          "name": "jh"
+          "name": "夹爪"
         },
         {
           "code": "夹爪测试员",
-          "name": "夹爪测试员"
+          "name": "卢嘉豪"
         }
       ]
     },
@@ -160,7 +160,12 @@
       "paramFiles": [],
       "relatedProducts": [],
       "relatedEquipment": [],
-      "relatedPersons": []
+      "relatedPersons": [
+        {
+          "code": "夹爪测试员",
+          "name": "卢嘉豪"
+        }
+      ]
     },
     {
       "id": "station_r100",
@@ -238,28 +243,48 @@
       "paramFiles": [],
       "failCodes": [],
       "returnStationId": "",
+      "relatedProducts": [],
+      "relatedEquipment": [],
+      "relatedPersons": []
+    },
+    {
+      "id": "station_1796117480206_392",
+      "code": "OP40",
+      "name": "V2.5夹爪外参标定",
+      "type": "quality",
+      "groupId": "grp_main_flow",
+      "order": 6,
+      "enabled": false,
+      "description": "",
+      "workInstruction": "",
+      "params": [],
+      "paramFiles": [],
+      "failCodes": [],
+      "returnStationId": "",
       "relatedProducts": [
-        {
-          "code": "GRIPPER",
-          "name": "V2.9 无本体数采夹爪"
-        },
         {
           "code": "P0001",
           "name": "V2.5无本体数采夹爪"
-        },
-        {
-          "code": "P0002",
-          "name": "V2.5无本体数采背包"
         }
       ],
-      "relatedEquipment": [],
-      "relatedPersons": []
+      "relatedEquipment": [
+        {
+          "code": "EQ0005",
+          "name": "V2.5夹爪外参标定工装"
+        }
+      ],
+      "relatedPersons": [
+        {
+          "code": "外参标定",
+          "name": "谭羽辰"
+        }
+      ]
     }
   ],
   "library": [
     {
       "id": "lib_grp_flow",
-      "name": "主线流程",
+      "name": "V2.5夹爪流程",
       "prefix": "OP",
       "start": 10,
       "step": 10,
@@ -290,35 +315,7 @@
         {
           "id": "lib_op_40",
           "code": "OP40",
-          "name": "主线站点40",
-          "type": "quality",
-          "description": ""
-        },
-        {
-          "id": "lib_op_50",
-          "code": "OP50",
-          "name": "主线站点50",
-          "type": "quality",
-          "description": ""
-        },
-        {
-          "id": "lib_op_60",
-          "code": "OP60",
-          "name": "主线站点60",
-          "type": "quality",
-          "description": ""
-        },
-        {
-          "id": "lib_op_70",
-          "code": "OP70",
-          "name": "主线站点70",
-          "type": "quality",
-          "description": ""
-        },
-        {
-          "id": "lib_op_80",
-          "code": "OP80",
-          "name": "主线站点80",
+          "name": "V2.5夹爪外参标定",
           "type": "quality",
           "description": ""
         }
@@ -326,7 +323,7 @@
     },
     {
       "id": "lib_grp_test",
-      "name": "测试/检验",
+      "name": "V2.9夹爪流程",
       "prefix": "QC",
       "start": 10,
       "step": 10,
@@ -458,7 +455,7 @@
           "code": "PK10",
           "name": "包装入库站",
           "type": "warehouse",
-          "description": ""
+          "description": "主线终站：扫码确认入库，通过后流转到包装出库环节"
         },
         {
           "id": "lib_pk_20",
@@ -519,5 +516,142 @@
         "label": "包装/仓库"
       }
     ]
-  }
+  },
+  "edges": [
+    {
+      "id": "tpl_clamp_ok",
+      "source": "OP10",
+      "target": "OP20",
+      "condition": {
+        "type": "result",
+        "expr": "OK",
+        "label": "夹爪测试合格"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_clamp_fail",
+      "source": "OP10",
+      "target": "R100",
+      "condition": {
+        "type": "result",
+        "expr": "NG",
+        "label": "夹爪测试不良"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_repair_back",
+      "source": "R100",
+      "target": "OP10",
+      "condition": {
+        "type": "result",
+        "expr": "OK",
+        "label": "维修OK回测试站"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_repair_appearance",
+      "source": "R100",
+      "target": "OP20",
+      "condition": {
+        "type": "manual",
+        "expr": "APPEARANCE_OK",
+        "label": "外观/打胶OK，跳过功能检测去外参"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_ext_ok",
+      "source": "OP20",
+      "target": "OP30",
+      "condition": {
+        "type": "result",
+        "expr": "OK",
+        "label": "外参标定合格"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_ext_fail_repair",
+      "source": "OP20",
+      "target": "R100",
+      "condition": {
+        "type": "manual",
+        "expr": "FAIL_TO_REPAIR",
+        "label": "外参不良去维修站"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_ext_fail_clamp",
+      "source": "OP20",
+      "target": "OP10",
+      "condition": {
+        "type": "manual",
+        "expr": "FAIL_TO_CLAMP",
+        "label": "外参不良回夹爪测试站"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_daq_ok",
+      "source": "OP30",
+      "target": "PK10",
+      "condition": {
+        "type": "result",
+        "expr": "OK",
+        "label": "数采合格入库包装"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    },
+    {
+      "id": "tpl_daq_hold",
+      "source": "OP30",
+      "target": "R100",
+      "condition": {
+        "type": "manual",
+        "expr": "ANALYZE",
+        "label": "数采不良待分析"
+      },
+      "scope": {
+        "level": "flow",
+        "productCode": ""
+      },
+      "joinRule": "any"
+    }
+  ]
 }

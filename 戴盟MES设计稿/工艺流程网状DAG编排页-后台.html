@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="1440" data-canvas-height="900">
+<head>
+<meta charset="utf-8">
+<title>工艺流程网状 DAG 编排 · 后台</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --green-bg:#EAF7EE;
+    --amber:#D97706; --amber-bg:#FEF3E2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
+  .app{display:flex;min-height:100vh;}
+
+  .side{width:210px;background:#fff;border-right:1px solid var(--line);flex-shrink:0;padding-bottom:16px;}
+  .logo{padding:16px 18px;border-bottom:1px solid var(--line);}
+  .logo img{height:34px;}
+  .grp{padding:14px 14px 6px;color:var(--gray-2);font-size:12px;}
+  .stn{padding:9px 14px;border-radius:8px;cursor:pointer;}
+  .stn .code{color:var(--blue);font-weight:700;margin-right:6px;}
+  .side .btns{padding:12px 14px;display:flex;flex-direction:column;gap:10px;}
+  .btn{border-radius:8px;padding:9px 12px;font-size:13px;cursor:pointer;border:1px solid var(--line);background:#fff;}
+  .btn-primary{background:var(--red);color:#fff;border-color:transparent;}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .topbar{background:#fff;border-bottom:1px solid var(--line);padding:14px 24px;display:flex;align-items:center;gap:14px;}
+  .topbar h1{font-size:19px;font-weight:700;}
+  .topbar .crumbs{color:var(--gray-2);font-size:12px;margin-top:3px;}
+  .topbar .right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+
+  .granularity{display:flex;gap:6px;background:var(--bg);border-radius:10px;padding:4px;}
+  .granularity .g{padding:6px 12px;border-radius:8px;font-size:12px;color:var(--gray);cursor:pointer;}
+  .granularity .g.active{background:#fff;color:var(--red);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.1);}
+  .sel-prod{border:1px solid var(--line);border-radius:8px;padding:7px 10px;font-size:13px;}
+
+  .notice{margin:14px 24px 0;background:var(--blue-bg);color:var(--blue);border-radius:12px;padding:11px 16px;font-size:13px;line-height:1.6;}
+
+  .body{display:flex;gap:16px;padding:16px 24px 24px;flex:1;}
+
+  /* 画布 */
+  .canvas-wrap{flex:1;background:#fff;border:1px solid var(--line);border-radius:var(--radius);position:relative;overflow:hidden;}
+  .canvas{position:relative;width:920px;height:560px;background-image:linear-gradient(#F2F3F5 1px,transparent 1px),linear-gradient(90deg,#F2F3F5 1px,transparent 1px);background-size:24px 24px;}
+  .canvas svg{position:absolute;inset:0;}
+  .node{position:absolute;width:150px;border:1px solid var(--line);border-radius:14px;background:#fff;padding:12px;box-shadow:0 2px 8px rgba(0,0,0,.06);}
+  .node.sel{border-color:var(--red);box-shadow:0 0 0 3px var(--red-bg);}
+  .node .code{font-weight:700;color:var(--blue);font-size:13px;}
+  .node .nm{font-weight:600;margin-top:4px;font-size:14px;}
+  .node .tags{display:flex;gap:6px;margin-top:8px;}
+  .node .tags span{font-size:11px;border-radius:6px;padding:2px 8px;}
+  .t-quality{background:var(--blue-bg);color:var(--blue);}
+  .t-repair{background:var(--amber-bg);color:var(--amber);}
+  .t-warehouse{background:var(--green-bg);color:var(--green);}
+  .node .meta{color:var(--gray-2);font-size:11px;margin-top:6px;}
+
+  .edge-label{position:absolute;font-size:11px;border-radius:7px;padding:3px 9px;background:#fff;border:1px solid var(--line);color:var(--gray);white-space:nowrap;}
+  .edge-label.ok{color:var(--green);border-color:#B7E4C7;background:var(--green-bg);}
+  .edge-label.ng{color:var(--red);border-color:var(--red-line);background:var(--red-bg);}
+  .edge-label.prod{color:var(--blue);border-color:#BFDBF2;background:var(--blue-bg);}
+
+  /* 右侧属性面板 */
+  .panel{width:340px;flex-shrink:0;background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;overflow:auto;}
+  .panel h2{font-size:16px;font-weight:700;margin-bottom:4px;}
+  .panel .sub{color:var(--gray-2);font-size:12px;margin-bottom:16px;}
+  .group{margin-bottom:20px;}
+  .group h3{font-size:13px;font-weight:600;margin-bottom:10px;padding-left:9px;border-left:3px solid var(--red);}
+  .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:12px;color:var(--gray);}
+  .field input,.field select{border:1px solid var(--line);border-radius:8px;padding:9px 11px;background:#fff;}
+  .field.full{grid-column:span 2;}
+
+  .branch{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;}
+  .branch .b-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;}
+  .branch .cond{font-size:12px;color:var(--blue);background:var(--blue-bg);border-radius:6px;padding:3px 8px;}
+  .branch .to{font-size:13px;font-weight:600;}
+  .branch .to .tgt{color:var(--gray);font-weight:400;}
+  .branch .cov{font-size:11px;color:var(--gray-2);margin-top:5px;}
+  .link{color:var(--blue);cursor:pointer;font-size:13px;}
+  .rule{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--gray);}
+  .rule select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;}
+  .foot{display:flex;justify-content:flex-end;gap:10px;border-top:1px solid var(--line);padding-top:16px;margin-top:8px;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="logo"><img src="https://aka.doubaocdn.com/s/PcDqHhVw81" alt="DAIMON ROBOTICS"></div>
+    <div class="grp">主线流程（5）</div>
+    <div class="stn"><span class="code">OP10</span>夹爪测试</div>
+    <div class="stn"><span class="code">OP20</span>外参标定</div>
+    <div class="stn"><span class="code">OP30</span>数采测试</div>
+    <div class="stn"><span class="code">OP40</span>外参标定</div>
+    <div class="stn"><span class="code">PK10</span>包装入库</div>
+    <div class="grp">维修处理（1）</div>
+    <div class="stn"><span class="code">R100</span>维修站</div>
+    <div class="btns">
+      <button class="btn btn-primary">＋ 新增站点</button>
+      <button class="btn">站点库</button>
+    </div>
+  </aside>
+
+  <section class="main">
+    <header class="topbar">
+      <div><h1>工艺管理 · 站点流程编排</h1><div class="crumbs">系统管理 / 工艺管理 / 网状流程设计</div></div>
+      <div class="right">
+        <div class="granularity">
+          <div class="g active">流程级</div>
+          <div class="g">站点级</div>
+          <div class="g">产品级</div>
+        </div>
+        <select class="sel-prod"><option>适用产品：全部</option><option>P0001 V2.5 夹爪</option><option>P0002 V2.5 背包</option><option>GRIPPER V2.9 夹爪</option></select>
+        <button class="btn">校验流程</button>
+        <button class="btn btn-primary">保存流程</button>
+      </div>
+    </header>
+
+    <div class="notice">
+      流程由「站点 + 有向连线」构成网状 DAG：每条连线可挂分支条件；同一站点可有多条出站、多条入站。分支规则默认在流程级配置，可在站点级或产品级单独覆盖；维修回环用一条带条件的回边表达。
+    </div>
+
+    <div class="body">
+
+      <!-- 画布 -->
+      <div class="canvas-wrap">
+        <div class="canvas">
+          <svg width="920" height="560">
+            <defs>
+              <marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L8,3 L0,6 Z" fill="#8F959E"/>
+              </marker>
+              <marker id="arrRed" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+                <path d="M0,0 L8,3 L0,6 Z" fill="#E61736"/>
+              </marker>
+            </defs>
+            <!-- OP10 -> OP20 合格 -->
+            <path d="M180,100 L300,96" stroke="#16A34A" stroke-width="2" marker-end="url(#arr)"/>
+            <!-- OP10 -> R100 不合格 -->
+            <path d="M105,156 C150,260 260,300 300,360" stroke="#E61736" stroke-width="2" marker-end="url(#arrRed)"/>
+            <!-- R100 -> OP10 回环 虚线 -->
+            <path d="M300,380 C180,360 60,260 80,156" stroke="#D97706" stroke-width="2" stroke-dasharray="6 5" marker-end="url(#arr)"/>
+            <!-- OP20 -> OP30 -->
+            <path d="M450,93 L570,93" stroke="#8F959E" stroke-width="2" marker-end="url(#arr)"/>
+            <!-- OP30 -> PK10 产品P0002 -->
+            <path d="M720,110 C760,150 760,190 775,215" stroke="#2B6CB0" stroke-width="2" marker-end="url(#arr)"/>
+            <!-- OP30 -> OP40 产品P0001 -->
+            <path d="M645,136 L645,350" stroke="#2B6CB0" stroke-width="2" marker-end="url(#arr)"/>
+            <!-- OP40 -> PK10 -->
+            <path d="M720,393 C760,370 760,310 775,285" stroke="#16A34A" stroke-width="2" marker-end="url(#arr)"/>
+          </svg>
+
+          <!-- 条件标签 -->
+          <div class="edge-label ok" style="left:215px;top:66px;">合格 OK</div>
+          <div class="edge-label ng" style="left:150px;top:236px;">不合格 NG</div>
+          <div class="edge-label" style="left:70px;top:290px;color:var(--amber);border-color:#F2D9B5;background:var(--amber-bg);">维修合格回测</div>
+          <div class="edge-label prod" style="left:700px;top:150px;">产品 P0002</div>
+          <div class="edge-label prod" style="left:660px;top:238px;">产品 P0001</div>
+          <div class="edge-label ok" style="left:700px;top:328px;">合格</div>
+
+          <!-- 节点 -->
+          <div class="node" style="left:30px;top:70px;">
+            <div class="code">OP10</div><div class="nm">V2.5夹爪测试</div>
+            <div class="tags"><span class="t-quality">质量检验</span><span>主线</span></div>
+            <div class="meta">9 不良码 · 1 设备 · 2 人员</div>
+          </div>
+          <div class="node" style="left:300px;top:50px;">
+            <div class="code">OP20</div><div class="nm">V2.5外参标定</div>
+            <div class="tags"><span class="t-quality">质量检验</span><span>主线</span></div>
+            <div class="meta">0 参数 · 0 不良码</div>
+          </div>
+          <div class="node sel" style="left:570px;top:50px;">
+            <div class="code">OP30</div><div class="nm">数采测试</div>
+            <div class="tags"><span class="t-quality">质量检验</span><span>主线</span></div>
+            <div class="meta">3 产品 · 1 人员</div>
+          </div>
+          <div class="node" style="left:770px;top:210px;">
+            <div class="code">PK10</div><div class="nm">包装入库站</div>
+            <div class="tags"><span class="t-warehouse">包装/仓库</span><span>汇合点</span></div>
+            <div class="meta">终站 · 两路汇合</div>
+          </div>
+          <div class="node" style="left:570px;top:350px;">
+            <div class="code">OP40</div><div class="nm">夹爪外参标定</div>
+            <div class="tags"><span class="t-quality">质量检验</span><span>主线</span></div>
+            <div class="meta">P0001 专用 · 1 设备</div>
+          </div>
+          <div class="node" style="left:300px;top:350px;">
+            <div class="code">R100</div><div class="nm">维修站</div>
+            <div class="tags"><span class="t-repair">维修</span><span>回环</span></div>
+            <div class="meta">返修后回 OP10 重测</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 右侧属性 / 分支配置 -->
+      <div class="panel">
+        <h2>OP30 · 数采测试</h2>
+        <div class="sub">选中节点：基础属性 + 出站分支配置</div>
+
+        <div class="group">
+          <h3>基础属性</h3>
+          <div class="form-grid">
+            <div class="field"><label>站点编码</label><input value="OP30" readonly></div>
+            <div class="field"><label>站点类型</label><select><option>质量检验</option><option>维修</option><option>包装/仓库</option></select></div>
+            <div class="field"><label>所属分组</label><select><option>主线流程</option><option>维修处理</option></select></div>
+            <div class="field"><label>状态</label><select><option>启用</option><option>停用</option></select></div>
+          </div>
+        </div>
+
+        <div class="group">
+          <h3>出站分支（按条件路由）</h3>
+          <div class="branch">
+            <div class="b-head"><span class="cond">产品 = P0001</span></div>
+            <div class="to">→ OP40 <span class="tgt">夹爪外参标定</span></div>
+            <div class="cov">覆盖粒度：产品级 · 仅 P0001 生效</div>
+          </div>
+          <div class="branch">
+            <div class="b-head"><span class="cond">产品 = P0002</span></div>
+            <div class="to">→ PK10 <span class="tgt">包装入库站</span></div>
+            <div class="cov">覆盖粒度：产品级 · 仅 P0002 生效</div>
+          </div>
+          <div class="branch">
+            <div class="b-head"><span class="cond" style="color:var(--red);background:var(--red-bg);">不合格 NG</span></div>
+            <div class="to">→ R100 <span class="tgt">维修站</span></div>
+            <div class="cov">覆盖粒度：流程级 · 通用默认</div>
+          </div>
+          <div class="link">＋ 添加分支</div>
+        </div>
+
+        <div class="group">
+          <h3>入站来源</h3>
+          <div class="rule">来自 OP20 · V2.5外参标定</div>
+        </div>
+
+        <div class="group">
+          <h3>汇合规则（下游 PK10）</h3>
+          <div class="rule">放行条件：
+            <select><option>全部分支完成后汇合</option><option>任一完成即放行</option></select>
+          </div>
+        </div>
+
+        <div class="foot">
+          <button class="btn">取消</button>
+          <button class="btn btn-primary">保存分支配置</button>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+</body>
+</html>

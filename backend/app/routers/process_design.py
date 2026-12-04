@@ -64,6 +64,64 @@ def save_design(body: DesignIn, account: models.Account = Depends(auth.current_a
     return relation_store.enrich_process_design(saved, db)
 
 
+@router.post("/dag/flow-template")
+def dag_flow_template(
+    apply: bool = False,
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """返回 DOCX 工艺流程图对应的 DAG 边模板；apply=true 时写入当前配置。"""
+    actor = _require_manage(db, account)
+    from .. import process_flow_template
+    config = process_design_store.load_config()
+    codes = {str(item.get("code") or "").upper() for item in config.get("stations", [])}
+    edges = process_flow_template.flow_edges(codes)
+    if apply:
+        config["edges"] = edges
+        process_design_store.save_config(config, db, actor)
+        permission_guard.write_audit(db, actor, "dag.flow_template.apply", "process", f"edges={len(edges)}", commit=True)
+    return {"edges": edges, "applied": apply, "count": len(edges)}
+
+
+@router.get("/dag/validate")
+def dag_validate(
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """流程 DAG 校验：环检测与孤立节点。"""
+    _require_manage(db, account)
+    return process_design_store.validate_dag(process_design_store.load_config())
+
+
+@router.post("/dag/migrate")
+def dag_migrate(
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """把旧线性站点顺序一次性迁移为节点+边结构。"""
+    actor = _require_manage(db, account)
+    config = process_design_store.load_config()
+    if config.get("edges"):
+        return {"migrated": False, "reason": "已存在流程边", "edges": len(config["edges"])}
+    process_design_store.migrate_linear_to_dag(config)
+    process_design_store.save_config(config, db, actor)
+    return {"migrated": True, "edges": len(config.get("edges") or [])}
+
+
+@router.get("/dag/next")
+def dag_next(
+    station: str,
+    result: str = "OK",
+    product: str = "",
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """按 DAG 匹配当前站点的下一可过站点。"""
+    _require_manage(db, account)
+    config = process_design_store.load_config()
+    return {"stations": process_design_store.next_stations(config, station, result, product)}
+
+
 @router.get("/options")
 def relation_options(account: models.Account = Depends(auth.current_account), db: Session = Depends(get_db)):
     _require_manage(db, account)

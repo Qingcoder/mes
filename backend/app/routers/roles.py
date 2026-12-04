@@ -46,6 +46,7 @@ MODULE_PARENT_PERMISSIONS = (
     "dashboard:view", "person:manage", "machine:manage",
     "material:manage", "method:manage", "environment:manage",
 )
+DELEGABLE_EXTRA_PERMISSIONS = ("sn:freeze",)
 
 
 def _delegable_permissions(db: Session, actor: str) -> set[str]:
@@ -54,9 +55,9 @@ def _delegable_permissions(db: Session, actor: str) -> set[str]:
     if not account:
         raise HTTPException(403, "无法识别当前账号")
     if account.role == "admin":
-        return set(MODULE_PARENT_PERMISSIONS)
+        return set(MODULE_PARENT_PERMISSIONS) | set(DELEGABLE_EXTRA_PERMISSIONS)
     held = {row.perm_code for row in db.query(models.RolePermission).filter_by(role_code=account.role).all()}
-    return held.intersection(MODULE_PARENT_PERMISSIONS)
+    return held.intersection(set(MODULE_PARENT_PERMISSIONS) | set(DELEGABLE_EXTRA_PERMISSIONS))
 
 
 def _assert_delegable(db: Session, actor: str, permissions) -> None:

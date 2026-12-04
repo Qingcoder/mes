@@ -3,7 +3,7 @@
     <div class="card">
       <div class="head">
         <div>
-          <h2>自定义站点</h2>
+          <h2>质量基础数据 · 站点库</h2>
           <p class="sub">维护可访问站点、分组与访问流程；配置保存在服务端，保存后立即生效。</p>
         </div>
         <div class="row">

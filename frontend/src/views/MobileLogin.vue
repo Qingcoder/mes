@@ -61,7 +61,24 @@ async function finish(token: string, user: any) {
     setUser({ username: me.username || user.username || '', name: me.name || user.name || '用户', role: me.role || user.role || '', avatar: user.avatar || '' })
     setPermissions(me.permissions || [])
   } catch { clearToken(); throw new Error('身份校验失败') }
-  router.push('/m/stations')
+  await routeAfterLogin()
+}
+
+/** 已选有效范围进作业台，否则先选站；无授权站点停在选站页空态 */
+async function routeAfterLogin() {
+  try {
+    const scope: any = await api.accountScope()
+    const stations = scope?.stations || []
+    const products = scope?.products || []
+    const savedStation = localStorage.getItem('mes_m_station') || ''
+    const savedProduct = localStorage.getItem('mes_m_product') || ''
+    const stationOk = stations.some((s: any) => String(s.code) === savedStation)
+    const productOk = !savedProduct || products.some((p: any) => String(p.code) === savedProduct)
+    if (stations.length && stationOk && productOk) router.push('/m/home')
+    else router.push('/m/scope')
+  } catch {
+    router.push('/m/scope')
+  }
 }
 
 async function submit() {
@@ -98,7 +115,7 @@ async function onScan(payload: { text: string }) {
 }
 
 onMounted(() => {
-  if (getToken()) { router.push('/m/stations'); return }
+  if (getToken()) { void routeAfterLogin(); return }
   const account = String(route.query.account || '')
   if (account) void qrLogin(account)
 })

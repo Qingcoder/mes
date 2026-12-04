@@ -223,6 +223,34 @@ def list_wos(db: Session = Depends(get_db)):
         raise HTTPException(502, f"读取工单失败：{exc}")
 
 
+@router.get("/station-wos")
+def station_wos(
+    station: str = Query(..., description="站点编码"),
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """指定站点下在制工单及待办 SN 数，用于过站页多工单切换条。"""
+    _require_station_access(db, account)
+    code = str(station or "").strip().upper()
+    items = []
+    for row in db.query(models.WorkOrder).filter(models.WorkOrder.status.in_(["released", "running"])).all():
+        stations = [str(x).upper() for x in (row.stations or [])]
+        if code and code not in stations:
+            continue
+        todo = db.query(models.Unit).filter(
+            models.Unit.wo_id == row.id,
+            models.Unit.current_station == station,
+            models.Unit.state.in_(["pending", "passed", "rework"]),
+        ).count()
+        items.append({
+            "id": row.id,
+            "wo_no": row.wo_no,
+            "product": row.product or "",
+            "todoCount": todo,
+        })
+    return {"items": items}
+
+
 @router.get("/wos/{wo_id}")
 def get_wo(wo_id: int, db: Session = Depends(get_db)):
     try:

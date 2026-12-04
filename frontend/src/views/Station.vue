@@ -20,6 +20,13 @@
         <b class="mono">{{ assignedWo?.product || '—' }}</b>
       </div>
 
+      <div v-if="stationWos.length > 1" class="st-wo-tabs">
+        <button v-for="w in stationWos" :key="w.id" type="button" class="st-wo-tab"
+          :class="{ active: w.id === assignedWo?.id }" @click="switchWo(w)">
+          <b class="mono">{{ w.wo_no }}</b><small>{{ w.product }} · 待办 {{ w.todoCount }}</small>
+        </button>
+      </div>
+
       <div class="st-meta">
         <span class="st-meta-item">
           <AppIcon name="operator" :size="16" decorative />
@@ -41,6 +48,7 @@
       <div v-if="msg" :class="['msg', ok ? 'ok' : 'err', 'st-msg']">{{ msg }}</div>
 
       <div class="st-grid">
+        <div class="st-col-action">
         <!-- ========== 左：扫码 ========== -->
         <section class="st-card st-scan">
           <h3 class="st-scan-title">扫描或输入 16 位序列号后回车</h3>
@@ -83,6 +91,41 @@
           </div>
         </section>
 
+          <section class="st-card st-ncr" :class="{ focus: ncrFocused }">
+            <h3 class="st-card-title">
+              <span class="st-dot"></span>不良上报
+              <button class="st-close" type="button" aria-label="清空不良上报" @click="resetNcr">✕</button>
+            </h3>
+
+            <label>不良代码</label>
+            <select v-model="failCode" :disabled="!failCodes.length">
+              <option value="">{{ failCodes.length ? '请选择不良代码' : '当前站未配置不良代码' }}</option>
+              <option v-for="c in failCodes" :key="c.code" :value="c.code">{{ c.code }}{{ c.name ? ' · ' + c.name : '' }}</option>
+            </select>
+
+            <label>备注</label>
+            <textarea v-model="remark" maxlength="200" placeholder="请输入备注（选填）" />
+            <div class="st-counter">{{ remark.length }} / 200</div>
+
+            <button class="st-submit" type="button" :disabled="!canJudge || submitting || !failCode" @click="runStation('fail')">
+              {{ submitting ? '提交中…' : '提交' }}
+            </button>
+          </section>
+
+        <section v-if="stationWos.length > 1" class="st-card st-queue">
+          <h3 class="st-card-title">跨工单待办队列</h3>
+          <div class="st-queue-list">
+            <button v-for="item in queueItems" :key="item.sn" type="button" class="st-queue-row" @click="pickQueueSn(item)">
+              <span class="mono">{{ item.sn }}</span>
+              <span class="st-queue-wo">{{ item.wo_no }}</span>
+              <span class="st-tagmini">{{ stateLabelOf(item.state) }}</span>
+            </button>
+            <div v-if="!queueItems.length" class="st-empty">本站暂无待过站 SN</div>
+          </div>
+        </section>
+
+        </div>
+        <div class="st-col-info">
         <!-- ========== 中：当前序列号 ========== -->
         <section class="st-card st-current">
           <div class="st-card-head">
@@ -129,7 +172,7 @@
           <details v-if="snDetail && (snDetail.records || []).length" class="st-log">
             <summary>过站记录（{{ (snDetail.records || []).length }}）</summary>
             <ul>
-              <li v-for="(row, index) in snDetail.records" :key="row.id || index">
+              <li v-for="(row, index) in snDetail.records.slice(0, 5)" :key="row.id || index">
                 <b>{{ row.station }}</b>
                 <span :class="row.result === 'pass' ? 'ok' : 'bad'">{{ row.result === 'pass' ? '通过' : '不良' }}</span>
                 <span class="mono">{{ row.fail_code || '' }}</span>
@@ -164,26 +207,7 @@
             </ul>
           </section>
 
-          <section class="st-card st-ncr" :class="{ focus: ncrFocused }">
-            <h3 class="st-card-title">
-              <span class="st-dot"></span>不良上报
-              <button class="st-close" type="button" aria-label="清空不良上报" @click="resetNcr">✕</button>
-            </h3>
-
-            <label>不良代码</label>
-            <select v-model="failCode" :disabled="!failCodes.length">
-              <option value="">{{ failCodes.length ? '请选择不良代码' : '当前站未配置不良代码' }}</option>
-              <option v-for="c in failCodes" :key="c.code" :value="c.code">{{ c.code }}{{ c.name ? ' · ' + c.name : '' }}</option>
-            </select>
-
-            <label>备注</label>
-            <textarea v-model="remark" maxlength="200" placeholder="请输入备注（选填）" />
-            <div class="st-counter">{{ remark.length }} / 200</div>
-
-            <button class="st-submit" type="button" :disabled="!canJudge || submitting || !failCode" @click="runStation('fail')">
-              {{ submitting ? '提交中…' : '提交' }}
-            </button>
-          </section>
+        </div>
         </div>
       </div>
     </main>
@@ -224,6 +248,8 @@ const stationRouteConfig = computed(() => stationConfigFor(route.path) || STATIO
 const isAdmin = computed(() => getUser()?.role === 'admin')
 
 const assignedWo = ref<any>(null)
+const stationWos = ref<any[]>([])
+const queueItems = ref<any[]>([])
 const snPoolCount = ref(0)
 const woId = ref<number | ''>('')
 const stations = ref<string[]>([])
@@ -271,6 +297,43 @@ const failCodes = computed(() => {
   ]
 })
 /** 工单号：老数据可能没编号，退回到 #ID，保证工位屏可追溯 */
+function stateLabelOf(state: string) {
+  const map: Record<string, string> = { pending: '待过站', passed: '已通过', rework: '返修', failed: '不良' }
+  return map[state]; state; '—'
+}
+async function loadStationWos() {
+  const code = station.value
+  if (!code) return
+  try {
+    const res: any = await api.unifiedStationWos(code)
+    stationWos.value = res.items; []
+    const queue: any[] = []
+    for (const w of stationWos.value) {
+      try {
+        const detail: any = await api.queryWO(Number(w.id))
+        for (const unit of (detail.units || detail.sns || [])) {
+          if (unit.current_station === code && ['pending', 'passed', 'rework'].includes(unit.state)) {
+            queue.push({ sn: unit.sn, state: unit.state, wo_no: w.wo_no, wo_id: w.id })
+          }
+        }
+      } catch { /* 单工单失败不影响其他 */ }
+    }
+    queueItems.value = queue.slice(0, 30)
+  } catch { stationWos.value = []; queueItems.value = [] }
+}
+async function switchWo(w: any) {
+  assignedWo.value = { id: w.id, wo_no: w.wo_no, product: w.product }
+  woId.value = Number(w.id)
+  await validateSnRealtime()
+}
+function pickQueueSn(item: any) {
+  if (assignedWo.value?.id !== item.wo_id) {
+    assignedWo.value = { id: item.wo_id, wo_no: item.wo_no }
+    woId.value = Number(item.wo_id)
+  }
+  sn.value = item.sn
+  void validateSnRealtime()
+}
 const woNoLabel = computed(() => {
   const wo = assignedWo.value
   if (!wo) return '—'
@@ -399,6 +462,7 @@ onMounted(async () => {
     stations.value = flow.value.map((item: any) => item.id)
     pendingStation.value = String(route.query.station || '')
     woId.value = Number(ctx.wo.id)
+    void loadStationWos()
     const savedStation = (() => { try { return localStorage.getItem('mes_station') || '' } catch { return '' } })()
     station.value = pendingStation.value && stations.value.includes(pendingStation.value)
       ? pendingStation.value
@@ -658,13 +722,14 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-msg { margin-bottom: 12px; }
 .st-grid {
   display: grid;
-  grid-template-columns: minmax(320px, 1.05fr) minmax(300px, 1fr) minmax(300px, .95fr);
-  grid-template-areas: "scan current right";
-  gap: 16px; align-items: stretch;
+  grid-template-columns: minmax(420px, 1fr) minmax(360px, 460px);
+  gap: var(--dm-space-4); align-items: start;
 }
-.st-scan { grid-area: scan; }
-.st-current { grid-area: current; }
-.st-right { grid-area: right; display: grid; grid-template-rows: auto 1fr; gap: 14px; }
+.st-col-action, .st-col-info { display: grid; gap: var(--dm-space-4); align-content: start; min-width: 0; }
+.st-scan { position: relative; }
+.st-current { min-width: 0; }
+.st-ncr { margin: 0; }
+.st-right { display: grid; gap: var(--dm-space-4); }
 
 /* ============ 卡片 ============ */
 .st-card {
@@ -693,7 +758,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-tool:disabled { opacity: .45; cursor: not-allowed; }
 
 /* ============ 左：扫码 ============ */
-.st-scan { position: relative; display: flex; flex-direction: column; min-height: 560px; }
+.st-scan { position: relative; display: flex; flex-direction: column; min-height: 0; }
 .st-scan-title { margin: 0 0 18px; text-align: center; font-size: 15px; font-weight: 600; color: var(--st-ink); }
 .st-scan-row {
   display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px;
@@ -726,7 +791,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 .st-today b.ok { color: var(--st-green); font-weight: 700; }
 .st-today b.bad { color: var(--st-red); font-weight: 700; }
 .st-today-date { font-size: 12px; white-space: nowrap; }
-.st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: auto; }
+.st-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: var(--dm-space-4); }
 
 /* ============ 中：当前序列号 ============ */
 .st-current { display: flex; flex-direction: column; }
@@ -837,8 +902,7 @@ async function onStationScanResult(payload: { text: string; format: string }) {
 /* ============ 响应式 ============ */
 @media (max-width: 1180px) {
   .st-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    grid-template-areas: "scan current" "right right";
+    grid-template-columns: minmax(0, 1fr);
   }
   .st-right { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto; }
 }
@@ -849,7 +913,6 @@ async function onStationScanResult(payload: { text: string; format: string }) {
   .st-meta { margin-left: auto; }
   .st-grid {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-areas: "scan" "current" "right";
   }
   .st-right { grid-template-columns: minmax(0, 1fr); }
   .st-action { height: 50px; }
@@ -857,3 +920,15 @@ async function onStationScanResult(payload: { text: string; format: string }) {
   .st-sn-display { font-size: 21px; }
 }
 </style>  
+
+<style scoped>
+.st-wo-tabs { display: flex; gap: 6px; flex: 1; min-width: 0; overflow-x: auto; }
+.st-wo-tab { flex: none; display: grid; gap: 2px; text-align: left; border: 1px solid var(--dm-border, #E6E8EB); background: var(--dm-card, #fff); border-radius: 8px; padding: 6px 10px; cursor: pointer; font-family: inherit; }
+.st-wo-tab b { font-size: 12px; }
+.st-wo-tab small { color: var(--dm-text-3, #8C9199); font-size: 10px; white-space: nowrap; }
+.st-wo-tab.active { border-color: var(--dm-red-500, #E61736); background: var(--dm-red-50, #FDECEA); }
+.st-queue-list { display: grid; gap: 6px; max-height: 180px; overflow-y: auto; }
+.st-queue-row { display: flex; align-items: center; gap: 10px; width: 100%; border: 1px solid var(--dm-border, #E6E8EB); border-radius: 8px; background: #fff; padding: 8px 10px; cursor: pointer; font-family: inherit; font-size: 12px; text-align: left; }
+.st-queue-wo { margin-left: auto; color: var(--dm-text-3, #8C9199); }
+.st-tagmini { border-radius: 999px; padding: 2px 8px; background: #F1F3F7; color: var(--dm-text-2, #484B4E); font-size: 11px; }
+</style>

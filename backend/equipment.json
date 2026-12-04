@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T15:38:02.003",
+  "updatedAt": "2026-12-03T13:24:01.647",
   "devices": [
     {
       "id": "eq_811a75ad8446",
@@ -42,11 +42,11 @@
       "relatedPersons": [
         {
           "code": "夹爪",
-          "name": "jh"
+          "name": "夹爪"
         },
         {
           "code": "夹爪测试员",
-          "name": "夹爪测试员"
+          "name": "卢嘉豪"
         }
       ]
     },
@@ -65,7 +65,7 @@
       "productCode": "GRIPPER",
       "productName": "V2.9 无本体数采夹爪",
       "status": "idle",
-      "operator": "",
+      "operator": "夹爪测试员",
       "phone": "",
       "purchaseDate": "",
       "warrantyDate": "",
@@ -82,7 +82,12 @@
           "name": "V2.9 无本体数采夹爪"
         }
       ],
-      "relatedPersons": []
+      "relatedPersons": [
+        {
+          "code": "夹爪测试员",
+          "name": "卢嘉豪"
+        }
+      ]
     },
     {
       "id": "eq_b70db2ad9f52",
@@ -99,7 +104,7 @@
       "productCode": "",
       "productName": "",
       "status": "idle",
-      "operator": "",
+      "operator": "夹爪测试员",
       "phone": "",
       "purchaseDate": "",
       "warrantyDate": "",
@@ -111,7 +116,12 @@
       "updatedAt": "2026-11-26T14:02:05.537",
       "relatedStations": [],
       "relatedProducts": [],
-      "relatedPersons": []
+      "relatedPersons": [
+        {
+          "code": "夹爪测试员",
+          "name": "卢嘉豪"
+        }
+      ]
     },
     {
       "id": "eq_3f9eaf260910",
@@ -128,7 +138,7 @@
       "productCode": "GRIPPER",
       "productName": "V2.9 无本体数采夹爪",
       "status": "idle",
-      "operator": "",
+      "operator": "夹爪测试员",
       "phone": "",
       "purchaseDate": "",
       "warrantyDate": "",
@@ -145,12 +155,17 @@
           "name": "V2.9 无本体数采夹爪"
         }
       ],
-      "relatedPersons": []
+      "relatedPersons": [
+        {
+          "code": "夹爪测试员",
+          "name": "卢嘉豪"
+        }
+      ]
     },
     {
       "id": "eq_e96d9b3dadc3",
       "code": "EQ0005",
-      "stationName": "",
+      "stationName": "V2.5夹爪外参标定",
       "name": "V2.5夹爪外参标定工装",
       "model": "",
       "brand": "",
@@ -158,11 +173,11 @@
       "category": "",
       "location": "",
       "department": "",
-      "stationCode": "",
-      "productCode": "",
-      "productName": "",
+      "stationCode": "OP40",
+      "productCode": "P0001",
+      "productName": "V2.5无本体数采夹爪",
       "status": "idle",
-      "operator": "",
+      "operator": "外参标定",
       "phone": "",
       "purchaseDate": "",
       "warrantyDate": "",
@@ -172,9 +187,24 @@
       "createdAt": "2026-11-26T14:02:05.537",
       "updatedBy": "admin",
       "updatedAt": "2026-11-26T14:02:05.537",
-      "relatedStations": [],
-      "relatedProducts": [],
-      "relatedPersons": []
+      "relatedStations": [
+        {
+          "code": "OP40",
+          "name": "V2.5夹爪外参标定"
+        }
+      ],
+      "relatedProducts": [
+        {
+          "code": "P0001",
+          "name": "V2.5无本体数采夹爪"
+        }
+      ],
+      "relatedPersons": [
+        {
+          "code": "外参标定",
+          "name": "谭羽辰"
+        }
+      ]
     },
     {
       "id": "eq_0d0c0ca0c32b",

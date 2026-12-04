@@ -65,7 +65,7 @@
         <thead><tr><th>SN 编码</th><th>产品</th><th>件别</th><th>来源文件</th><th>更新时间</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="row in pagedRows" :key="row.id">
-            <td class="mono">{{ row.sn }}</td>
+            <td class="mono"><CopyField :value="row.sn" label="SN 编码" /></td>
             <td>{{ row.product || '—' }}</td>
             <td>{{ row.sideName || '—' }}</td>
             <td class="mini">{{ row.sourceFile || '—' }}</td>
@@ -90,6 +90,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { api, friendlyError } from '../api'
+import CopyField from '../components/CopyField.vue'
 
 const rows = ref<any[]>([])
 const summary = ref<any>({ total: 0, products: [], duplicateGroups: 0, duplicateRemoved: 0, duplicates: [] })

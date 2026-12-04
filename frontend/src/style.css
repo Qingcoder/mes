@@ -1,9 +1,7 @@
 .version-mark { display: none !important; }
 
 /* 戴盟 MES 生产管理平台 · 全局样式
-   全局配色：蓝白为主的调，黑红为装饰
-   ① 蓝色(主调) ② 白色(主调，高对比易识别) ③ 黑色(装饰/深色底/正文) ④ 红色钢铁侠(装饰点缀)
-   注：品牌红 #E61736 保留为装饰色（logo/角标/呼吸点缀），蓝升为主色 */
+   全局配色：品牌红为主，蓝仅作「在制/进行中」语义色，黑为深色底 */
 
 :root {
   /* ① 蓝色 · 主调 */
@@ -12,7 +10,7 @@
   --tech-blue-soft: #EAF1FF;
   --tech-blue-line: rgba(46,111,232,.38);
   --tech-cyan: #5AD1E6;
-  --primary: var(--tech-blue);
+  --primary: var(--dm-red-500);
 
   /* ② 白色 · 主调（内容高对比易识别） */
   --white: #FFFFFF;
@@ -47,16 +45,16 @@
   --space-card: 20px;
 }
 
-/* Vant 4 主题变量覆盖：蓝白主调，红仅装饰（在 vant 样式之后加载，优先生效） */
+/* Vant 4 主题变量覆盖：品牌红为主（在 vant 样式之后加载，优先生效） */
 :root {
-  --van-primary-color: #2E6FE8;
-  --van-checkbox-checked-icon-color: #2E6FE8;
+  --van-primary-color: #E61736;
+  --van-checkbox-checked-icon-color: #E61736;
   --van-checkbox-checked-label-color: #1E2126;
-  --van-cell-active-color: #EAF1FF;
-  --van-dropdown-menu-title-active-text-color: #2E6FE8;
-  --van-button-primary-background: #2E6FE8;
-  --van-button-primary-border-color: #2E6FE8;
-  --van-active-color: #EAF1FF;
+  --van-cell-active-color: #FDECEF;
+  --van-dropdown-menu-title-active-text-color: #E61736;
+  --van-button-primary-background: #E61736;
+  --van-button-primary-border-color: #E61736;
+  --van-active-color: #FDECEF;
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -67,19 +65,13 @@ body {
 }
 
 /* 布局 —— 侧边栏：黑底 + 蓝色科技细线 + 红激活 + 白字 */
-.app { display: flex; min-height: 100vh; }
+.app { display: flex; height: 100vh; height: 100dvh; overflow: hidden; }
 .sidebar {
   width: 260px; background: linear-gradient(180deg, var(--black-2) 0%, var(--black) 100%);
   border-right: 1px solid var(--tech-blue-line);
   position: fixed; inset: 0 auto 0 0; display: flex; flex-direction: column; z-index: 20;
 }
 .brand { padding: 20px 18px; border-bottom: 1px solid rgba(255,255,255,.08); }
-.brand .mark {
-  width: 34px; height: 34px; border-radius: 8px; background: var(--red);
-  display: flex; align-items: center; justify-content: center;
-  color: #fff; font-weight: 800; font-size: 19px; float: left; margin-right: 10px;
-  box-shadow: 0 0 14px var(--red-glow);
-}
 .brand b { font-size: 17px; display: block; line-height: 1.25; color: var(--white); }
 .brand small { font-size: 12px; color: rgba(255,255,255,.45); }
 .nav { padding: 14px 10px; flex: 1; overflow-y: auto; }
@@ -122,7 +114,7 @@ body {
 .nav-item.active { background: var(--tech-blue); color: #fff; font-weight: 600; box-shadow: 0 0 16px var(--tech-blue-line); }
 .nav-item .ni { font-style: normal; font-size: 18px; line-height: 1; width: 22px; text-align: center; flex: none; }
 .side-foot { padding: 16px 18px; border-top: 1px solid rgba(255,255,255,.08); color: rgba(255,255,255,.4); font-size: 12px; line-height: 1.7; }
-.main { margin-left: 260px; flex: 1; min-width: 0; }
+.main { margin-left: 260px; flex: 1; min-width: 0; display: flex; flex-direction: column; height: 100%; min-height: 0; overflow: hidden; }
 .topbar {
   height: 64px; background: var(--white); border-bottom: 1px solid var(--line);
   display: flex; align-items: center; gap: 16px; padding: 0 26px; position: sticky; top: 0; z-index: 10;
@@ -191,7 +183,7 @@ input.gs-input::placeholder { overflow: hidden; text-overflow: ellipsis; white-s
 .gs-state { padding: 22px 10px; text-align: center; color: var(--muted); font-size: 13px; }
 .gs-state.err { color: var(--red); }
 
-.content { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--space-page) var(--space-page) 42px; min-width: 0; }
+.content { width: 100%; max-width: var(--content-max); margin: 0 auto; padding: var(--space-page) var(--space-page) 42px; min-width: 0; flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
 
 /* 角色菜单：蓝白主调，黑字，红头像装饰 */
 .user-menu { position: relative; flex: none; min-width: 0; }
@@ -545,7 +537,7 @@ body { -webkit-tap-highlight-color: transparent; }
 
 /* ============ 手机（≤768px）：侧边栏改为底部 Tab 导航 ============ */
 @media (max-width: 768px) {
-  .app { display: block; }
+  .app { display: block; height: auto; min-height: 100vh; overflow: visible; }
   .sidebar {
     width: 100%; height: auto; inset: auto 0 0 0;
     flex-direction: row; align-items: stretch;
@@ -574,7 +566,7 @@ body { -webkit-tap-highlight-color: transparent; }
   .nav-item.active .ni { color: #fff; }
   .nav-item:active { background: rgba(62,123,250,.15); }
   .nav-item .ni { font-size: 21px; width: auto; }
-  .main { margin-left: 0; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); }
+  .main { margin-left: 0; padding-bottom: calc(72px + env(safe-area-inset-bottom, 0px)); display: block; height: auto; overflow: visible; }
   .topbar { height: 56px; padding: 0 10px; gap: 7px; }
   .topbar h1 { font-size: 16px; max-width: 30vw; }
   .role-badge { font-size: 11px; padding: 2px 6px; }
@@ -594,7 +586,7 @@ body { -webkit-tap-highlight-color: transparent; }
     top: calc(56px + env(safe-area-inset-top, 0px) + 6px);
     max-height: calc(100vh - 80px - env(safe-area-inset-top, 0px));
   }
-  .content { padding: 14px 12px 28px; }
+  .content { padding: 14px 12px 28px; overflow: visible; }
   .card { padding: 16px 14px; }
   .btn { min-height: 42px; padding: 9px 16px; }
   .login-card .btn { height: 46px; }
@@ -727,7 +719,15 @@ body { -webkit-tap-highlight-color: transparent; }
   }
   .app .nav { padding: 10px 8px; }
   .app .nav-group { margin-bottom: 6px; }
-  .app .nav-group-title { display: none; }
+  .app .nav-group-title {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 10px 12px 6px; margin: 0 0 2px;
+    border: 0; background: transparent; cursor: pointer;
+    font-size: 13px; font-weight: 600; letter-spacing: .03em;
+    color: #4A4E52; text-transform: none; font-family: inherit;
+  }
+  .app .nav-group-title:hover { color: #1F2329; }
+  .app .nav-group-title .nav-group-arrow { color: #8C9199; font-size: 13px; }
   .app .nav-group-items { display: grid; gap: 2px; }
   .app .nav-node { margin-bottom: 2px; }
   .app .nav-row .nav-item { flex: 1; }
@@ -760,4 +760,19 @@ body { -webkit-tap-highlight-color: transparent; }
   .app .sub-nav { display: none; }
   .app .card { border-radius: 10px; padding: 20px; box-shadow: 0 1px 4px rgba(20,24,31,.05); }
   .app .card::before { display: none; }
+}
+
+/* 选中态统一品牌红（桌面与手机端一致） */
+.app .nav-item.active { background: var(--dm-red-50); color: var(--dm-red-500); font-weight: 700; box-shadow: none; }
+.app .nav-item.active .ni { color: var(--dm-red-500); }
+
+/* 桌面白底侧栏：官方字标改品牌红，避免白底白标不可见 */
+@media (min-width: 769px) {
+  .app .brand { background: #fff; }
+  .app .brand .side-logo { width: 132px; height: 24px; display: block; }
+  .app .brand .side-logo .lg-txt,
+  .app .brand .side-logo .lg-icon { fill: #E61736 !important; animation: none !important; }
+  .app .brand .side-logo .lg-halo { display: none !important; }
+  .app .brand b { color: #1E2126; }
+  .app .brand small { color: #8C9199; }
 }

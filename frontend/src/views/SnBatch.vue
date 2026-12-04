@@ -143,9 +143,9 @@ async function confirmBatch() {
       batch: batch.value,
       sns: rows.value.filter(row => row.status === '有效').map(row => row.sn),
     })
-    const createdMap = new Map((result.rows || []).map((row: any) => [row.sn, row]))
+    const createdMap = new Map<string, any>((result.rows || []).map((row: any) => [String(row.sn), row]))
     rows.value = rows.value.map(row => createdMap.has(row.sn)
-      ? { ...row, status: String(createdMap.get(row.sn).status), created: new Date().toLocaleString('zh-CN', { hour12: false }) }
+      ? { ...row, status: String(createdMap.get(row.sn)?.status || ''), created: new Date().toLocaleString('zh-CN', { hour12: false }) }
       : row)
     ok.value = true; msg.value = `已建档 ${result.created || 0} 条`
   } catch (e: any) { ok.value = false; msg.value = e.message || '批量建档失败' }

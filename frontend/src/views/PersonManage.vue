@@ -8,6 +8,7 @@
       <div class="row">
         <router-link v-if="canCreateRole" class="btn" to="/roles">角色管理</router-link>
         <button v-if="canManage" class="btn primary" type="button" @click="openCreate">新增人员</button>
+      <button v-if="canManage" class="btn" type="button" @click="openIntegrity">一致性巡检</button>
       </div>
     </div>
 
@@ -16,7 +17,8 @@
     <div v-if="!canView" class="msg err">当前账号无人员模块访问权限。</div>
     <template v-else>
       <div v-if="!canManage" class="msg">当前账号仅可查看人员档案，新增、编辑、分配角色与权限需要用户管理或角色权限管理权限。</div>
-      <div v-if="error" class="msg err">{{ error }}</div>
+      <div v-if="personNotice" class="msg ok">{{ personNotice }}</div>
+    <div v-if="error" class="msg err">{{ error }}</div>
       <div v-if="loading" class="msg">加载人员档案…</div>
 
       <div class="person-layout">
@@ -45,7 +47,7 @@
             </thead>
             <tbody>
               <tr v-for="p in filteredPersons" :key="p.username" :title="canManage ? '双击修改权限' : ''" @dblclick="canManage && openAccess(p)">
-                <td><b>{{ p.name || p.username }}</b><div class="mini mono">{{ p.username }}</div></td>
+                <td><b>{{ p.name || p.username }}</b><div class="mini"><CopyField :value="p.username" label="登录账号" /></div></td>
                 <td>{{ p.position || '—' }}</td>
                 <td>{{ roleName(p.role) }}</td>
                 <td><span class="tag" :class="p.status === 'active' ? 'station_done' : 'failed'">{{ p.status === 'active' ? '启用' : '停用' }}</span></td>
@@ -56,6 +58,8 @@
                   <button v-if="canManage" class="btn sm" type="button" @click="openRole(p)">改角色</button>
                   <button v-if="canManage" class="btn sm" type="button" @click="openEdit(p)">编辑</button>
                   <button v-if="canManage" class="btn sm" type="button" @click="openQr(p)">二维码</button>
+                  <button v-if="canManage" class="btn sm" type="button" :disabled="p.username === 'admin' || p.role === 'admin'" :title="p.username === 'admin' ? '管理员不可停用' : ''" @click="rowToggleStatus(p)">{{ p.status === 'disabled' ? '启用' : '停用' }}</button>
+                  <button v-if="canManage" class="btn sm danger" type="button" :disabled="p.username === 'admin' || p.role === 'admin'" :title="p.username === 'admin' ? '管理员不可删除' : '有引用时会被阻断'" @click="rowDelete(p)">删除</button>
                 </td>
               </tr>
               <tr v-if="!filteredPersons.length"><td colspan="5" class="empty">暂无人员记录</td></tr>
@@ -292,7 +296,7 @@
         </div>
         <div v-if="scopeError" class="msg err">{{ scopeError }}</div>
         <div v-if="scopeData" class="info-grid detail-info">
-          <div><label>登录账号</label><b class="mono">{{ scopeData.username }}</b></div>
+          <div><label>登录账号</label><CopyField :value="scopeData.username" label="登录账号" /></div>
           <div><label>角色</label><b>{{ roleName(scopeData.role) }}</b></div>
           <div><label>上级 / 挂靠</label><b>{{ parentLabel(scopeData.parentUsername) }}</b></div>
           <div><label>状态</label><b>{{ scopeData.status === 'active' ? '启用' : '停用' }}</b></div>
@@ -316,9 +320,28 @@
         </div>
         <div class="modal-foot detail-foot">
           <button class="btn" type="button" @click="detailViewRole">查看角色</button>
-          <button class="btn" type="button" @click="detailChangeRole">改角色</button>
-          <button class="btn primary" type="button" @click="detailEditPerms">编辑权限</button>
+          <template v-if="scopeData">
+            <button class="btn" type="button" @click="detailChangeRole">改角色</button>
+            <button class="btn primary" type="button" @click="detailEditPerms">编辑权限</button>
+            <button class="btn" type="button" :disabled="scopeData.username === 'admin'" :title="scopeData.username === 'admin' ? '管理员不可停用' : ''" @click="toggleStatus">{{ scopeData.status === 'disabled' ? '启用' : '停用' }}</button>
+            <button class="btn danger" type="button" :disabled="scopeData.username === 'admin'" :title="scopeData.username === 'admin' ? '管理员不可删除' : '存在业务引用时将被阻断'" @click="deletePerson">删除</button>
+          </template>
+          <span v-else class="mini">档案缺失：仅可查看账号信息，写操作不可用</span>
         </div>
+      </div>
+    </div>
+
+    <div v-if="integrityOpen" class="modal-mask" @click.self="integrityOpen = false">
+      <div class="modal person-drawer" role="dialog" aria-modal="true">
+        <h3>人员关联一致性巡检</h3>
+        <p class="sub">只读检查，不自动修改数据。</p>
+        <div v-if="integrityIssues.length" class="integrity-list">
+          <div v-for="(issue, i) in integrityIssues" :key="i" class="integrity-row">
+            <span class="tag">{{ issue.type }}</span><b>{{ issue.target }}</b><small>{{ issue.suggestion }}</small>
+          </div>
+        </div>
+        <div v-else class="empty">未发现悬空账号 / 档案 / 角色 / 边</div>
+        <div class="modal-foot"><button class="btn primary" type="button" @click="integrityOpen = false">关闭</button></div>
       </div>
     </div>
 
@@ -402,6 +425,7 @@ import { usePersonnel } from '../composables/usePersonnel'
 import PersonOrgTree from '../components/PersonOrgTree.vue'
 import ModuleAccessTree from '../components/ModuleAccessTree.vue'
 import FixedModuleNotice from '../components/FixedModuleNotice.vue'
+import CopyField from '../components/CopyField.vue'
 import RoleCombinationForm from '../components/RoleCombinationForm.vue'
 
 const canView = computed(() => sharedPerms.value.some(p => p === 'person:manage' || p === 'system:user:manage' || p === 'system:role:manage'))
@@ -412,6 +436,7 @@ const roleWindowOpen = ref(false)
 const selectedExistingRole = ref('')
 const roleNotice = ref('')
 const { persons, loading, error, loadPersons } = usePersonnel()
+const personNotice = ref('')
 const roles = ref<any[]>([])
 const keyword = ref('')
 const parentKeyword = ref('')
@@ -449,6 +474,8 @@ const linkParent = ref('')
 const linkError = ref('')
 const linkSaving = ref(false)
 const scopeOpen = ref(false)
+const integrityOpen = ref(false)
+const integrityIssues = ref<any[]>([])
 const scopeData = ref<any>(null)
 const scopeError = ref('')
 const roleEditOpen = ref(false)
@@ -811,6 +838,55 @@ async function openScope(p: any) {
   } catch (e: any) {
     scopeError.value = e.message || '人员详情加载失败'
   }
+}
+async function openIntegrity() {
+  integrityOpen.value = true
+  try {
+    const r: any = await api.personIntegrity()
+    integrityIssues.value = r.issues || []
+  } catch { integrityIssues.value = [] }
+}
+async function rowToggleStatus(p: any) {
+  if (!p || p.username === 'admin' || p.role === 'admin') return
+  const next = p.status === 'disabled' ? 'active' : 'disabled'
+  if (!window.confirm(`确认${next === 'disabled' ? '停用' : '启用'} ${p.username}？`)) return
+  try {
+    await api.personStatus(p.username, next)
+    p.status = next
+    personNotice.value = `已${next === 'disabled' ? '停用' : '启用'} ${p.username}`
+  } catch (e: any) { error.value = e.message }
+}
+async function rowDelete(p: any) {
+  if (!p || p.username === 'admin' || p.role === 'admin') return
+  if (!window.confirm(`确认删除账号 ${p.username}？存在业务引用时会被阻断。`)) return
+  try {
+    await api.personDelete(p.username)
+    await loadPersons()
+    personNotice.value = `已删除 ${p.username}`
+  } catch (e: any) { error.value = e.message || '删除失败' }
+}
+async function toggleStatus() {
+  const cur = scopeData.value
+  if (!cur || cur.username === 'admin') return
+  const next = cur.status === 'disabled' ? 'active' : 'disabled'
+  if (!window.confirm(`确认${next === 'disabled' ? '停用' : '启用'} ${cur.username}？`)) return
+  try {
+    await api.personStatus(cur.username, next)
+    cur.status = next
+    await loadPersons()
+    personNotice.value = `已${next === 'disabled' ? '停用' : '启用'} ${cur.username}`
+  } catch (e: any) { error.value = e.message }
+}
+async function deletePerson() {
+  const cur = scopeData.value
+  if (!cur || cur.username === 'admin') return
+  if (!window.confirm(`确认删除账号 ${cur.username}？存在业务引用时会被阻断。`)) return
+  try {
+    await api.personDelete(cur.username)
+    scopeOpen.value = false
+    await loadPersons()
+    personNotice.value = `已删除 ${cur.username}`
+  } catch (e: any) { error.value = e.message || '删除失败' }
 }
 function detailViewRole() {
   scopeOpen.value = false

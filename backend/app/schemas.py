@@ -28,8 +28,6 @@ class WOIn(BaseModel):
     stations: List[str] = []
     flows: List[Any] = []       # 组合的流程明细；传入后 stations 由后端按顺序合并派生
     pack_qty: int = 1
-    relatedEquipment: List[Any] = []
-    relatedPersons: List[Any] = []
     rev: Optional[int] = None   # 更新时带版本号
 
 
@@ -56,10 +54,30 @@ class SnReplaceIn(BaseModel):
     operator: Optional[str] = None
 
 
+class ExternalItemIn(BaseModel):
+    """流程外物品：未走本 MES 流程、无 SN 的物品，手工登记。"""
+    name: str = ""
+    spec: str = ""
+    qty: int = 1
+    remark: str = ""
+
+
+class AttachmentIn(BaseModel):
+    name: str = ""
+    checked: bool = True
+    note: str = ""
+
+
 class PackIn(BaseModel):
     box_no: str
-    sns: List[str]
+    sns: List[str] = []
+    product: Optional[str] = None
     operator: Optional[str] = None
+    customer: Optional[str] = None
+    customer_code: Optional[str] = None
+    externals: List[ExternalItemIn] = []
+    attachments: List[AttachmentIn] = []
+    remark: Optional[str] = None
 
 
 class WOLine(BaseModel):

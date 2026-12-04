@@ -410,6 +410,9 @@ def enrich_work_order(wo: Dict[str, Any], db, adjacency=None, names=None) -> Dic
     names = names if names is not None else _names(db)
     result = dict(wo or {})
     result.update(relations_for("workOrder", result.get("wo_no"), db, adjacency, names))
+    source = source_relations("workOrder", result.get("wo_no"), db)
+    result["relatedEquipment"] = source.get("relatedEquipment", [])
+    result["relatedPersons"] = source.get("relatedPersons", [])
     return result
 
 

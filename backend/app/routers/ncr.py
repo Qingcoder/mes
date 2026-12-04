@@ -4,7 +4,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from .. import auth, deps, models, schemas
@@ -128,6 +128,51 @@ def create_ncr(
 
 class NcrNoteIn(BaseModel):
     note: str = ""
+
+
+class NcrBatchStatusIn(BaseModel):
+    ids: List[int] = []
+    sns: List[str] = []
+    status: str
+    note: str = ""
+
+
+@router.post("/batch-status")
+def batch_update_status(
+    body: NcrBatchStatusIn,
+    account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+) -> Dict[str, Any]:
+    """按处置单勾选或 SN 清单批量改状态。"""
+    actor = _require_manage(db, account)
+    status = (body.status or "").strip()
+    if status not in ("open", "rework", "scrap", "closed"):
+        raise HTTPException(400, "目标状态只能是待评审、返修中、已报废或已闭环")
+    ids = [int(value) for value in body.ids if str(value).strip()]
+    sns = [str(value).strip().upper() for value in body.sns if str(value).strip()]
+    if not ids and not sns:
+        raise HTTPException(400, "请选择处置单或导入 SN 清单")
+    query = db.query(models.Ncr)
+    clauses = []
+    if ids:
+        clauses.append(models.Ncr.id.in_(ids))
+    if sns:
+        clauses.append(models.Ncr.sn.in_(sns))
+    rows = query.filter(or_(*clauses)).all() if len(clauses) > 1 else query.filter(clauses[0]).all()
+    found_ids = {row.id for row in rows}
+    missing = [value for value in ids if value not in found_ids]
+    missing += [sn for sn in sns if sn not in {row.sn for row in rows}]
+    for row in rows:
+        row.status = status
+        row.reviewer = actor
+        if body.note:
+            row.note = ((row.note or "") + "\n" + body.note).strip()
+        if status == "closed":
+            row.closed_at = datetime.utcnow()
+        else:
+            row.closed_at = None
+    db.commit()
+    return {"updated": len(rows), "missing": missing}
 
 
 @router.put("/{ncr_id}/note")

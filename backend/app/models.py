@@ -20,6 +20,7 @@ class Account(Base):
     name = Column(String(64))
     role = Column(String(32), default="")
     avatar = Column(String(8), default="")  # V1.1 头像字符/emoji，1-2 字符，后端校验
+    status = Column(String(16), default="active")  # active / disabled
 
 
 class Product(Base):
@@ -59,6 +60,8 @@ class Unit(Base):
     box_no = Column(String(64))
     origin_sn = Column(String(64), index=True)     # 首次建档的原始 SN
     replaced_count = Column(Integer, default=0)    # 被替换次数
+    frozen = Column(Boolean, default=False)        # 质量冻结：固定在当前站别
+    frozen_station = Column(String(64))           # 冻结时所在站别
     created_at = Column(DateTime, default=datetime.utcnow)
 
     wo = relationship("WorkOrder", back_populates="sns")
@@ -99,14 +102,38 @@ class StationRecord(Base):
 
 
 class Box(Base):
+    """包装箱：箱级与工单解耦，改存产品型号；工单追溯下放到箱内每条 SN。"""
     __tablename__ = "boxes"
     id = Column(Integer, primary_key=True, index=True)
     box_no = Column(String(64), unique=True, nullable=False, index=True)
-    wo_id = Column(Integer, ForeignKey("wos.id"), nullable=False)
+    # 兼容字段：保留首单/主单，混装或纯流程外物品时可为空
+    wo_id = Column(Integer, ForeignKey("wos.id"), nullable=True)
+    product = Column(String(64))          # 箱级产品型号（解耦后主口径）
     qty = Column(Integer, default=0)
     status = Column(String(32), default="open")  # open/closed
+    operator = Column(String(64))
+    customer = Column(String(128))        # 发货客户名称
+    customer_code = Column(String(64))    # 客户编码（可扫码带入）
+    attachments = Column(Text)            # JSON：[{name, checked, note}]
+    remark = Column(String(256))
     created_at = Column(DateTime, default=datetime.utcnow)
     closed_at = Column(DateTime)
+
+
+class BoxItem(Base):
+    """箱内明细行：本流程 SN（source=unit）与流程外物品（source=external）。"""
+    __tablename__ = "box_items"
+    id = Column(Integer, primary_key=True, index=True)
+    box_id = Column(Integer, ForeignKey("boxes.id"), nullable=False, index=True)
+    source = Column(String(16), default="unit")   # unit / external
+    unit_id = Column(Integer, ForeignKey("units.id"), nullable=True)
+    sn = Column(String(64))
+    name = Column(String(128))            # 流程外物品名称
+    spec = Column(String(128))            # 规格
+    qty = Column(Integer, default=1)
+    status = Column(String(32))           # 入箱时快照的流程状态
+    remark = Column(String(256))
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 # ---- V1.1 角色与权限（RBAC）----

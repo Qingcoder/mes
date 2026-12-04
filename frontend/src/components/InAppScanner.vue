@@ -133,11 +133,11 @@ function getWasmWorker(): Worker | null {
 }
 
 function decodeHints(): Map<DecodeHintType, any> {
-  return new Map([
-    [DecodeHintType.POSSIBLE_FORMATS, SUPPORTED_FORMATS],
-    [DecodeHintType.TRY_HARDER, true],
-    [DecodeHintType.CHARACTER_SET, 'UTF-8'],
-  ])
+  const hints = new Map<DecodeHintType, any>()
+  hints.set(DecodeHintType.POSSIBLE_FORMATS, SUPPORTED_FORMATS)
+  hints.set(DecodeHintType.TRY_HARDER, true)
+  hints.set(DecodeHintType.CHARACTER_SET, 'UTF-8')
+  return hints
 }
 
 function completeScan(text: string, format: string) {
@@ -440,7 +440,24 @@ async function onPhotoChange(event: Event) {
     if (image.decode) await image.decode()
     else await new Promise<void>((resolve, reject) => { image.onload = () => resolve(); image.onerror = reject })
 
+    // EXIF 方向校正：按图片自带 Orientation 标记解码，避免相册横/倒图识别失败
+    let oriented: HTMLCanvasElement | null = null
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' })
+        oriented = document.createElement('canvas')
+        oriented.width = bitmap.width
+        oriented.height = bitmap.height
+        oriented.getContext('2d')?.drawImage(bitmap, 0, 0)
+        bitmap.close()
+      } catch { oriented = null }
+    }
+
     if (acceptHit(await decodeWithNative(image))) return
+    if (oriented && acceptHit(await decodeWithWasm(oriented, 'deep'))) {
+      diagnostic.value = '引擎：WASM · EXIF 方向校正'
+      return
+    }
 
     const variants = [
       ['原图', imageToCanvas(image, 'raw')],
@@ -459,10 +476,10 @@ async function onPhotoChange(event: Event) {
         return
       }
     }
-    diagnostic.value = '已尝试原生识别、WASM 四档增强、JS 兜底，仍未识别'
+    diagnostic.value = '已尝试原生识别、EXIF 校正、WASM 四档增强（含 0/90/180/270 度重试）、JS 兜底，仍未识别'
     throw new Error('未识别到条码')
   } catch {
-    error.value = '未识别到条码。请让标签平整、正对镜头、光线充足后重新拍照，或改用手动输入。'
+    error.value = '未识别到条码。请让标签平整、正对镜头、光线充足后重新拍照；相册图片可手动旋转后重识，或改用手动输入。'
     hint.value = '可重新拍照或手动输入'
     hintTone.value = 'error'
   } finally {

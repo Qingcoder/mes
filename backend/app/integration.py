@@ -647,6 +647,8 @@ def unified_query_sn(db: Session, sn: str, source: str = "") -> Dict[str, Any]:
             "state": str(unit.state or ""),
             "fail_code": str(unit.fail_code or ""),
             "box_no": str(unit.box_no or ""),
+            "frozen": bool(unit.frozen),
+            "frozen_station": str(unit.frozen_station or ""),
         },
         "wo_no": str(local.get("wo_no") or ""),
         "records": records,

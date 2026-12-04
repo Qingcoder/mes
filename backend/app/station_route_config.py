@@ -13,11 +13,40 @@ STATION_ROUTE_CONFIGS: Dict[str, Dict[str, Any]] = {
         "snPoolScope": "workOrder",
         "failCodeScope": "station",
     },
+    "/station/op": {
+        "flowStations": ["OP10", "OP20", "OP30", "PK10"],
+        "repairStation": {"id": "R100", "name": "维修站"},
+        "assignPolicy": "first",
+        "snPoolScope": "workOrder",
+        "failCodeScope": "station",
+    },
+    "/station/rework": {
+        "flowStations": ["OP10", "OP20", "OP30", "PK10"],
+        "repairStation": {"id": "R100", "name": "维修站"},
+        "assignPolicy": "first",
+        "snPoolScope": "workOrder",
+        "failCodeScope": "station",
+    },
+    "/station-op": {
+        "flowStations": ["OP10", "OP20", "OP30", "PK10"],
+        "repairStation": {"id": "R100", "name": "维修站"},
+        "assignPolicy": "first",
+        "snPoolScope": "workOrder",
+        "failCodeScope": "station",
+    },
 }
 
 
 def get_station_route_config(path: str) -> Optional[Dict[str, Any]]:
-    return STATION_ROUTE_CONFIGS.get((path or "").strip())
+    key = (path or "").strip()
+    if key in STATION_ROUTE_CONFIGS:
+        return STATION_ROUTE_CONFIGS[key]
+    # /station-op/OP10 等动态子路由沿用 /station-op 配置
+    if key.startswith("/station-op/"):
+        return STATION_ROUTE_CONFIGS.get("/station-op")
+    if key.startswith("/station/"):
+        return STATION_ROUTE_CONFIGS.get("/station/op")
+    return None
 
 
 def validate_station_route_configs() -> None:

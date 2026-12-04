@@ -1,11 +1,11 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-29T10:14:24.208887Z",
+  "updatedAt": "2026-12-03T07:38:01.410159Z",
   "persons": [
     {
-      "username": "夹爪",
+      "username": "夹爪测试员",
       "department": "",
-      "position": "",
+      "position": "夹爪测试",
       "parentUsername": "admin",
       "phone": "",
       "status": "active",
@@ -39,20 +39,16 @@
         {
           "code": "OP20",
           "name": "V2.5外参标定"
-        },
-        {
-          "code": "OP30",
-          "name": "数采测试"
         }
       ],
       "relatedProducts": [
         {
-          "code": "P0001",
-          "name": "V2.5无本体数采夹爪"
-        },
-        {
           "code": "GRIPPER",
           "name": "V2.9 无本体数采夹爪"
+        },
+        {
+          "code": "P0001",
+          "name": "V2.5无本体数采夹爪"
         }
       ],
       "relatedEquipment": [
@@ -63,13 +59,21 @@
         {
           "code": "EQ0002",
           "name": "V2.9夹爪工装"
+        },
+        {
+          "code": "EQ0003",
+          "name": "V2.5背包工装"
+        },
+        {
+          "code": "EQ0004",
+          "name": "V2.9背包工装"
         }
       ],
       "notes": "",
       "createdBy": "admin",
       "createdAt": "2026-11-28T12:30:42.902071Z",
-      "updatedBy": "夹爪",
-      "updatedAt": "2026-11-29T10:14:24.208884Z",
+      "updatedBy": "admin",
+      "updatedAt": "2026-12-03T01:28:07.965880Z",
       "name": "卢嘉豪"
     }
   ],

@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="390" data-canvas-height="820">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>站点与产品选择 · 多站点多产品灵活切换</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --amber:#D97706;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:#E9EBEE;color:var(--ink);font-size:14px;display:flex;justify-content:center;padding:28px 0;}
+  .phone{width:390px;background:var(--bg);border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.18);overflow:hidden;display:flex;flex-direction:column;min-height:780px;}
+
+  .top{display:flex;align-items:center;gap:10px;padding:16px 18px 8px;}
+  .back{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;color:var(--ink);}
+  .top h1{font-size:17px;font-weight:700;}
+  .top .avatar{margin-left:auto;width:32px;height:32px;border-radius:50%;background:#D9DEE5;color:#fff;display:flex;align-items:center;justify-content:center;font-size:13px;}
+
+  .summary{margin:8px 18px 0;background:var(--blue-bg);color:var(--blue);border-radius:12px;padding:10px 14px;font-size:12px;}
+
+  .sec{padding:16px 18px 0;}
+  .sec h2{font-size:14px;font-weight:700;margin-bottom:10px;display:flex;align-items:center;gap:8px;}
+  .sec h2 .hint{font-size:11px;color:var(--gray-2);font-weight:400;}
+
+  .opt{border:1px solid var(--line);background:#fff;border-radius:14px;padding:13px 14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;}
+  .opt.sel{border-color:var(--red-line);background:var(--red-bg);}
+  .opt .radio{width:18px;height:18px;border-radius:50%;border:2px solid var(--line);flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+  .opt.sel .radio{border-color:var(--red);background:var(--red);}
+  .opt.sel .radio::after{content:"✓";color:#fff;font-size:11px;}
+  .opt .body{flex:1;min-width:0;}
+  .opt .code{color:var(--blue);font-weight:700;font-size:13px;}
+  .opt .nm{font-weight:600;margin-top:3px;}
+  .opt .tags{display:flex;gap:6px;margin-top:6px;}
+  .opt .tags span{font-size:11px;border-radius:6px;padding:2px 8px;}
+  .t-quality{background:var(--blue-bg);color:var(--blue);}
+  .t-repair{background:#FEF3E2;color:var(--amber);}
+  .t-warehouse{background:#EAF7EE;color:var(--green);}
+  .opt .cnt{font-size:11px;color:var(--gray-2);}
+  .opt .cnt b{color:var(--red);}
+
+  .foot{margin-top:auto;padding:14px 18px 22px;}
+  .tip{font-size:11px;color:var(--gray-2);line-height:1.6;margin-bottom:12px;}
+  .btn{width:100%;border:none;border-radius:14px;padding:15px;font-size:16px;font-weight:600;background:var(--red);color:#fff;}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="top">
+    <div class="back">‹</div>
+    <h1>选择站点与产品</h1>
+    <div class="avatar">卢</div>
+  </div>
+
+  <div class="summary">本账户已授权 <b>3</b> 个站点 · <b>3</b> 款产品；未授权的站点 / 产品不可见。</div>
+
+  <div class="sec">
+    <h2>选择站点 <span class="hint">作业中可从顶部随时切换</span></h2>
+
+    <div class="opt sel">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">OP20</div>
+        <div class="nm">V2.5外参标定</div>
+        <div class="tags"><span class="t-quality">质量检验</span></div>
+      </div>
+      <div class="cnt">待办 <b>5</b></div>
+    </div>
+
+    <div class="opt">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">OP10</div>
+        <div class="nm">V2.5夹爪测试</div>
+        <div class="tags"><span class="t-quality">质量检验</span></div>
+      </div>
+      <div class="cnt">待办 <b>3</b></div>
+    </div>
+
+    <div class="opt">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">R100</div>
+        <div class="nm">维修站</div>
+        <div class="tags"><span class="t-repair">维修</span></div>
+      </div>
+      <div class="cnt">待办 <b>1</b></div>
+    </div>
+  </div>
+
+  <div class="sec">
+    <h2>选择产品 <span class="hint">随所选站点联动过滤</span></h2>
+
+    <div class="opt sel">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">P0001</div>
+        <div class="nm">V2.5 无本体数采夹爪</div>
+      </div>
+      <div class="cnt">待办 <b>2</b></div>
+    </div>
+
+    <div class="opt">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">P0002</div>
+        <div class="nm">V2.5 无本体数采背包</div>
+      </div>
+      <div class="cnt">待办 <b>3</b></div>
+    </div>
+
+    <div class="opt">
+      <div class="radio"></div>
+      <div class="body">
+        <div class="code">GRIPPER</div>
+        <div class="nm">V2.9 无本体数采夹爪</div>
+      </div>
+      <div class="cnt">待办 0</div>
+    </div>
+  </div>
+
+  <div class="foot">
+    <div class="tip">选定站点 + 产品后进入对应工单与流程；产品决定该走哪条工艺分支。切换站点 / 产品不改变 SN 实际归属，仅切换当前作业上下文。</div>
+    <button class="btn">进入作业</button>
+  </div>
+
+</div>
+</body>
+</html>

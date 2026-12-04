@@ -29,22 +29,6 @@
           </div>
         </div>
         <div class="field"><label>产品地点</label><select v-model="form.location"><option>戴盟公司</option><option>联想智造</option></select></div>
-        <div class="grid2">
-          <div class="field">
-            <label>关联设备</label>
-            <select :value="form.relatedEquipment[0] || ''" @change="setRelated('equipment', ($event.target as HTMLSelectElement).value)">
-              <option value="">请选择</option>
-              <option v-for="item in relationOptions.equipment" :key="'e-' + item.code" :value="item.code">{{ item.name }}</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>关联人员</label>
-            <select :value="form.relatedPersons[0] || ''" @change="setRelated('persons', ($event.target as HTMLSelectElement).value)">
-              <option value="">请选择</option>
-              <option v-for="item in relationOptions.persons" :key="'u-' + item.code" :value="item.code">{{ item.name }}</option>
-            </select>
-          </div>
-        </div>
         <button class="btn primary" @click="create">建单</button>
       </div>
 
@@ -141,7 +125,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, onMounted, onUnmounted, watch } from 'vue'
 import { sharedPerms } from '../stores/permStore'
 import { useRoute } from 'vue-router'
 import { api, getUser } from '../api'
@@ -182,8 +166,7 @@ function confirmFlowSelection() {
   selectedStations.value = [...draftStations.value]
   flowModalOpen.value = false
 }
-const form = ref({ wo_no: '', product: '', productCode: '', batch: '', plan_qty: 0, pack_qty: 1, location: '戴盟公司', relatedEquipment: [] as string[], relatedPersons: [] as string[] })
-const relationOptions = reactive<any>({ equipment: [], persons: [] })
+const form = ref({ wo_no: '', product: '', productCode: '', batch: '', plan_qty: 0, pack_qty: 1, location: '戴盟公司' })
 const woNoLoading = ref(false)
 let woNoTimer: ReturnType<typeof setTimeout> | null = null
 let woNoSeq = 0
@@ -272,10 +255,6 @@ function unitStateText(state: string) {
   }
   return map[state] || state || '—'
 }
-function setRelated(kind: 'equipment' | 'persons', value: string) {
-  const key = kind === 'equipment' ? 'relatedEquipment' : 'relatedPersons'
-  form.value[key] = value ? [value] : []
-}
 const woNoReady = computed(() => !!form.value.product && selectedStations.value.length > 0)
 
 async function refreshWoNo() {
@@ -352,11 +331,6 @@ async function load() {
   syncProductName()
   wos.value = await api.listWO()
   if (!importWO.value && wos.value.length) importWO.value = wos.value[0].id
-  try {
-    const data: any = await api.relationOptions()
-    relationOptions.equipment = data.equipment || []
-    relationOptions.persons = data.persons || []
-  } catch { /* 关联选项加载失败不阻塞建单 */ }
   await loadConfiguredFlows()
   // 流程选项刷新后，已选 key 若已失效则清空选择，避免残留脏组合。
   const validKeys = new Set(flowOptions.value.map(flow => flow.key))
@@ -383,8 +357,6 @@ async function create() {
     })
     notify(`工单创建成功：${created.wo_no || form.value.wo_no}`)
     form.value.wo_no = ''
-    form.value.relatedEquipment = []
-    form.value.relatedPersons = []
     selectedFlowKeys.value = []
     selectedFlows.value = []
     selectedStations.value = []

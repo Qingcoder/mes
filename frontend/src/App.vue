@@ -29,11 +29,7 @@
   <div v-else class="app">
     <aside class="sidebar">
       <div class="brand">
-        <svg class="brand-logo" viewBox="0 0 24 25" aria-hidden="true">
-          <rect width="24" height="25" rx="6" fill="#E61736" />
-          <path fill="#fff" d="M10.4057 16.5H11.5262C13.2696 16.5 14.7414 15.2908 15.2111 13.6341C15.2614 13.4564 15.4164 13.3334 15.5943 13.3334H19.1278C19.3244 13.3334 19.4736 13.5162 19.445 13.7188C18.8785 17.7434 15.549 20.8334 11.5262 20.8334H10.0054C9.78437 20.8334 9.6051 20.6468 9.6051 20.4167V17.3334C9.6051 16.8731 9.24675 16.5 8.80469 16.5H5.84312C5.62209 16.5 5.44282 16.3134 5.44282 16.0833V8.91651C5.44282 8.68639 5.62209 8.49975 5.84312 8.49975H8.80469C9.24675 8.49975 9.6051 8.12667 9.6051 7.66644V4.58312C9.6051 4.353 9.78418 4.16636 10.0054 4.16636H11.5262C15.5492 4.16636 18.8785 7.25636 19.445 11.281C19.4736 11.4836 19.3244 11.6664 19.1278 11.6664H15.5943C15.4164 11.6664 15.2614 11.5434 15.2111 11.3657C14.7414 9.70898 13.2696 8.49975 11.5262 8.49975H10.4055C9.96345 8.49975 9.6051 8.87283 9.6051 9.33307V15.6665C9.6051 16.1268 9.96345 16.4998 10.4057 16.4998V16.5Z" />
-        </svg>
-        <span class="brand-words"><b>戴盟</b><b>机器人</b></span>
+        <DaimonLogo class="side-logo" />
       </div>
       <nav class="nav">
         <div v-for="group in navGroups" :key="group.key" class="nav-group">
@@ -81,6 +77,7 @@
           <p>{{ breadcrumb }} / {{ title }}</p>
         </div>
         <div class="sep"></div>
+        <StationSwitcher v-if="!isFocus" />
         <div v-if="canSearchAny" class="global-search" @click.stop>
           <div class="gs-box" :class="{ active: searchOpen, 'no-clear': !searchText }">
             <span class="gs-icon"><AppIcon name="search" :size="16" label="全局搜索" /></span>
@@ -174,9 +171,11 @@ import {
   api, clearToken, getToken, getUser, getPermissions, setPermissions, setUser,
   setPreviewRole, getPreviewRole, clearPreviewRole, globalSearch,
 } from './api'
+import StationSwitcher from './components/StationSwitcher.vue'
 import InAppScanner from './components/InAppScanner.vue'
 import AccountProfileDialog from './components/AccountProfileDialog.vue'
 import { AppIcon } from './components/icons'
+import DaimonLogo from './components/DaimonLogo.vue'
 import {
   MENU_ROUTES, NAV_GROUPS, findAppRoute, validateRoutePermissions, firstAllowedPath as firstAllowedPathFor,
   SEARCH_TYPES, searchTypeAllowed, allowedSearchTypes,
@@ -297,7 +296,10 @@ function persistGroupState() {
   try { localStorage.setItem(NAV_GROUP_STATE_KEY, JSON.stringify(groupState.value)) } catch { /* 忽略存储失败 */ }
 }
 function isGroupExpanded(key: string) {
+  // 有本地记忆时按记忆；无记忆时默认只展开当前路由所属块
   if (key in groupState.value) return !!groupState.value[key]
+  const current = navGroups.value.find(g => g.items.some((it: any) => it.path === route.path))
+  if (current) return current.key === key
   const group = NAV_GROUPS.find(g => g.key === key)
   return !group?.collapsed
 }
@@ -508,3 +510,22 @@ onUnmounted(() => {
   if (searchTimer) clearTimeout(searchTimer)
 })
 </script>
+
+<style scoped>
+.brand { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.side-logo { width: 132px; height: 24px; flex: none; display: block; }
+/* 侧栏是深色底：字标保持白色静态，关掉呼吸动画 */
+.brand :deep(.lg-txt),
+.brand :deep(.lg-icon) { animation: none !important; fill: #FFFFFF !important; }
+.brand :deep(.lg-halo) { display: none; }
+/* 桌面白底侧栏：字标改品牌红，避免白底白标不可见 */
+@media (min-width: 769px) {
+  .brand :deep(.lg-txt),
+  .brand :deep(.lg-icon) { fill: #E61736 !important; }
+  .brand-text b { color: #1E2126; }
+  .brand-text small { color: #8C9199; }
+}
+.brand-text { display: flex; flex-direction: column; }
+.brand-text b { font-size: 15px; color: #fff; line-height: 1.3; }
+.brand-text small { font-size: 11px; color: rgba(255,255,255,.5); }
+</style>

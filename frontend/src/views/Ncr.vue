@@ -22,16 +22,18 @@
             <input v-model="keyword" placeholder="搜单号 / 序列号 / 工单编号" @keyup.enter="load" />
             <button type="button" aria-label="搜索" @click="load">⌕</button>
           </div>
+          <button class="btn" type="button" @click="importOpen = true">批量导入SN改状态</button>
           <button class="btn" type="button" @click="exportCsv">导出</button>
         </div>
 
         <div class="table-scroll">
           <table class="ncr-table">
             <thead>
-              <tr><th>处置单号</th><th>序列号</th><th>工单</th><th>站点</th><th>不良码</th><th>状态</th><th>登记人</th><th>时间</th><th>操作</th></tr>
+              <tr><th><input type="checkbox" :checked="allSelected" @change="toggleAll" /></th><th>处置单号</th><th>序列号</th><th>工单</th><th>站点</th><th>不良码</th><th>状态</th><th>登记人</th><th>时间</th><th>操作</th></tr>
             </thead>
             <tbody>
               <tr v-for="row in rows" :key="row.id" :class="{ active: current?.id === row.id }" @click="select(row)">
+                <td><input type="checkbox" :checked="selectedIds.includes(row.id)" @click.stop @change="toggleOne(row.id, $event)" /></td>
                 <td class="mono">{{ row.ncr_no }}</td>
                 <td class="mono">{{ row.sn }}</td>
                 <td class="mono">{{ row.wo_no || '—' }}</td>
@@ -42,9 +44,16 @@
                 <td>{{ shortTime(row.created_at) }}</td>
                 <td><button class="link" type="button" @click.stop="select(row)">{{ canDisposeRow(row) ? '处置' : '查看' }}</button></td>
               </tr>
-              <tr v-if="!rows.length"><td colspan="9" class="empty-row">暂无不良处置单</td></tr>
+              <tr v-if="!rows.length"><td colspan="10" class="empty-row">暂无不良处置单</td></tr>
             </tbody>
           </table>
+        </div>
+        <div v-if="selectedIds.length" class="ncr-batch">
+          <span>已选 {{ selectedIds.length }} 条</span>
+          <select v-model="batchStatus"><option value="">选择目标状态</option><option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option></select>
+          <input v-model="batchNote" placeholder="变更备注（选填）" />
+          <button class="btn primary sm" type="button" :disabled="!batchStatus || saving" @click="submitBatch">批量改状态</button>
+          <button class="btn sm" type="button" @click="selectedIds = []">清空选择</button>
         </div>
       </section>
 
@@ -125,13 +134,39 @@
         </div>
       </div>
     </div>
+
+    <div v-if="importOpen" class="modal-mask" @click.self="importOpen = false">
+      <div class="modal" role="dialog" aria-modal="true">
+        <h3>批量导入 SN 改状态</h3>
+        <p class="sub">按 SN 清单找到对应处置单并统一改状态；仅导入 SN，其他字段后续按需扩展。</p>
+        <div class="drop-zone" :class="{ active: importDragging }" @click="importFileInput?.click()" @dragover.prevent="importDragging = true" @dragleave="importDragging = false" @drop.prevent="onImportDrop">
+          <span class="drop-icon">⇪</span>
+          <b>拖入表格文件或粘贴 SN 清单，每行一个</b>
+          <small class="mini">支持 .xlsx / .xls / .csv / .txt</small>
+          <input ref="importFileInput" class="native-file-input" type="file" accept=".xlsx,.xls,.csv,.txt" @change="onImportFile" />
+        </div>
+        <div class="field"><label>SN 清单（每行一个，或逗号分隔）</label><textarea v-model="importSnText" rows="6" class="mono" placeholder="DAP93226AS00019D"></textarea></div>
+        <div class="toolbar">
+          <button class="btn sm" type="button" @click="downloadSnTemplate">下载 SN 模板</button>
+          <label class="btn sm file-btn">选择表格文件<input type="file" accept=".xlsx,.xls,.csv,.txt" @change="onImportFile" /></label>
+        </div>
+        <div v-if="importFileName" class="mini">已读取：{{ importFileName }}</div>
+        <div v-if="importError" class="msg err">{{ importError }}</div>
+        <div class="field"><label>目标状态</label><select v-model="importStatus"><option value="">请选择</option><option v-for="opt in statusOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option></select></div>
+        <div class="field"><label>变更备注</label><input v-model="importNote" placeholder="选填" /></div>
+        <div class="modal-foot">
+          <button class="btn" type="button" @click="importOpen = false">取消</button>
+          <button class="btn primary" type="button" :disabled="!importStatus || saving" @click="submitImport">确认变更</button>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { api, getUser } from '../api'
-import { downloadXlsx } from '../utils/import'
+import { dedupe, downloadSnTemplate, downloadXlsx, normalizeSns, parseSnFile, validateSns } from '../utils/import'
 
 type Row = {
   id: number
@@ -174,6 +209,19 @@ const msgOk = ref(true)
 const createOpen = ref(false)
 const createSn = ref('')
 const createNote = ref('')
+const statusOptions = [
+  { value: 'open', label: '待评审' },
+  { value: 'rework', label: '返修中' },
+  { value: 'scrap', label: '已报废' },
+  { value: 'closed', label: '已闭环' },
+]
+const selectedIds = ref<number[]>([])
+const batchStatus = ref(''); const batchNote = ref('')
+const importOpen = ref(false)
+const importDragging = ref(false)
+const importFileInput = ref<HTMLInputElement | null>(null); const importSnText = ref(''); const importStatus = ref(''); const importNote = ref('')
+const importFileName = ref(''); const importError = ref('')
+const allSelected = computed(() => rows.value.length > 0 && selectedIds.value.length === rows.value.length)
 
 const canDispose = computed(() => !!current.value && ['open', 'rework'].includes(current.value.status))
 const flowSteps = computed(() => {
@@ -191,6 +239,67 @@ const flowSteps = computed(() => {
 function statusLabel(status: string) { return statusMap[status] || status }
 function statusClass(status: string) { return `ncr-${status}` }
 function canDisposeRow(row: Row) { return ['open', 'rework'].includes(row.status) }
+function toggleOne(id: number, e: Event) {
+  const checked = (e.target as HTMLInputElement).checked
+  selectedIds.value = checked ? [...selectedIds.value, id] : selectedIds.value.filter(value => value !== id)
+}
+function toggleAll(e: Event) {
+  const checked = (e.target as HTMLInputElement).checked
+  selectedIds.value = checked ? rows.value.map(row => row.id) : []
+}
+function checkedSns(values: string[]): string[] | null {
+  const { valid, invalid } = validateSns(dedupe(values))
+  if (invalid.length) {
+    importError.value = `SN 格式错误：${invalid.slice(0, 5).join('、')}；要求 16 位大写字母或数字`
+    return null
+  }
+  importError.value = ''
+  return valid
+}
+async function onImportDrop(e: DragEvent) {
+  importDragging.value = false
+  const file = e.dataTransfer?.files?.[0]
+  const input = importFileInput.value
+  if (!file || !input) return
+  const transfer = new DataTransfer()
+  transfer.items.add(file)
+  input.files = transfer.files
+  await onImportFile({ target: input } as unknown as Event)
+}
+async function onImportFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  const file = input.files?.[0]
+  if (!file) return
+  const result = await parseSnFile(file)
+  if (result.errorMessage) { importError.value = result.errorMessage; input.value = ''; return }
+  const sns = checkedSns(result.values)
+  if (sns?.length) { importSnText.value = sns.join('\n'); importFileName.value = file.name }
+  input.value = ''
+}
+async function submitBatch() {
+  if (!batchStatus.value || !selectedIds.value.length) return
+  saving.value = true
+  try {
+    const r: any = await api.ncrBatchStatus({ ids: selectedIds.value, status: batchStatus.value, note: batchNote.value })
+    notify(`已批量更新 ${r.updated || 0} 条${r.missing?.length ? `，未找到 ${r.missing.length} 条` : ''}`)
+    selectedIds.value = []; batchStatus.value = ''; batchNote.value = ''
+    await load()
+  } catch (e: any) { notify(e.message || '批量改状态失败', false) }
+  finally { saving.value = false }
+}
+async function submitImport() {
+  const sns = checkedSns(normalizeSns(importSnText.value))
+  if (!sns?.length || !importStatus.value) return
+  saving.value = true
+  try {
+    const r: any = await api.ncrBatchStatus({ sns, status: importStatus.value, note: importNote.value })
+    notify(`已按 SN 更新 ${r.updated || 0} 条${r.missing?.length ? `，未找到 ${r.missing.length} 条` : ''}`)
+    importOpen.value = false
+    importSnText.value = ''; importNote.value = ''; importFileName.value = ''; importError.value = ''
+    await load()
+  } catch (e: any) { notify(e.message || '批量导入失败', false) }
+  finally { saving.value = false }
+}
 function formatTime(value?: string) {
   if (!value) return '—'
   return new Date(value).toLocaleString('zh-CN', { hour12: false })
@@ -204,6 +313,7 @@ function notify(text: string, ok = true) { msg.value = text; msgOk.value = ok }
 async function load() {
   try {
     rows.value = await api.ncrList({ status: statusFilter.value === 'all' ? '' : statusFilter.value, keyword: keyword.value })
+    selectedIds.value = selectedIds.value.filter(id => rows.value.some(row => row.id === id))
     stats.value = await api.ncrStats()
     if (current.value) {
       const hit = rows.value.find(row => row.id === current.value!.id)
@@ -259,7 +369,7 @@ function exportCsv() {
   const names: Record<string, string> = me?.username ? { [me.username]: me.name || me.username } : {}
   const lines = rows.value.map(r => [
     r.ncr_no, r.sn, r.wo_no || '', r.station || '', r.fail_code || '',
-    statusLabel(r.status), names[r.operator] || r.operator || '', formatTime(r.created_at),
+    statusLabel(r.status), names[String(r.operator || '')] || r.operator || '', formatTime(r.created_at),
   ])
   downloadXlsx([head, ...lines], 'NCR不良处置清单.xlsx', 'NCR清单', [0, 1, 2, 3])
 }
@@ -268,11 +378,16 @@ onMounted(load)
 </script>
 
 <style scoped>
+.drop-zone { display: grid; gap: 6px; justify-items: center; text-align: center; border: 2px dashed var(--line); border-radius: 8px; padding: 18px 12px; margin-bottom: 10px; color: var(--muted); cursor: pointer; }
+.drop-zone.active { border-color: var(--red); background: var(--red-soft, #FDECEA); }
+.drop-icon { font-size: 20px; }
+.drop-zone b { color: var(--ink); font-size: 13px; }
+.native-file-input { display: none; }
 .ncr-page { display: grid; gap: 16px; }
 .ncr-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-.stat-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
-.stat-card span { display: block; font-size: 13px; color: var(--muted); margin-bottom: 8px; }
-.stat-card strong { font-size: 28px; line-height: 1; }
+.stat-card { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+.stat-card span { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+.stat-card strong { font-size: 22px; line-height: 1; }
 .stat-card strong.amber { color: #C77700; }
 .stat-card strong.red { color: var(--red); }
 .stat-card strong.muted { color: #8B8F94; }
@@ -325,6 +440,12 @@ onMounted(load)
 .modal { max-width: 460px; }
 .ncr-sn-row { display: flex; gap: 8px; }
 .ncr-sn-row input { flex: 1; min-width: 0; }
+.ncr-batch { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 0 2px; font-size: 12px; color: var(--muted); }
+.ncr-batch select, .ncr-batch input { width: auto; min-width: 120px; }
+.ncr-batch input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--red); }
+.ncr-table input[type="checkbox"] { width: 14px; height: 14px; accent-color: var(--red); }
+.file-btn { position: relative; overflow: hidden; display: inline-flex; align-items: center; }
+.file-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
 @media (max-width: 900px) { .ncr-grid { grid-template-columns: 1fr; } }
 @media (max-width: 768px) {
   .ncr-stats { grid-template-columns: repeat(2, 1fr); }

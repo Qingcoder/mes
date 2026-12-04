@@ -90,7 +90,7 @@ const props = withDefaults(defineProps<{
   maxSize: 200 * 1024 * 1024,
   maxFiles: 1,
   label: '拖拽文件到此处，或点击选择文件',
-  hint: '任意文件均可上传；支持断点续传，文件最大 200MB',
+  hint: '支持任意文件、断点续传，最大 200MB',
   disabled: false,
   prepare: undefined,
 })

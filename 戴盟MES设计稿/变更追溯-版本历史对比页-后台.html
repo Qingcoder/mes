@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>变更追溯 · 版本历史对比页</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --green-bg:#EAF7EE;
+    --amber:#D97706; --amber-bg:#FEF3E2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
+  .app{display:flex;min-height:100vh;}
+
+  /* 左侧导航 */
+  .side{width:232px;background:var(--card);border-right:1px solid var(--line);flex-shrink:0;display:flex;flex-direction:column;}
+  .logo{padding:18px 20px;border-bottom:1px solid var(--line);}
+  .logo img{height:38px;}
+  .menu{padding:12px 10px;flex:1;}
+  .menu-group{color:var(--gray-2);font-size:12px;padding:14px 12px 6px;}
+  .mi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);cursor:pointer;margin-bottom:2px;}
+  .mi .ic{width:18px;text-align:center;}
+  .mi.active{background:var(--red-bg);color:var(--red);font-weight:600;box-shadow:inset 3px 0 0 var(--red);}
+  .mi.sub{padding-left:34px;}
+  .mi .arrow{margin-left:auto;color:var(--gray-2);font-size:12px;}
+
+  /* 主区 */
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .topbar{background:var(--card);border-bottom:1px solid var(--line);padding:16px 28px;display:flex;align-items:center;gap:16px;}
+  .topbar .titles h1{font-size:22px;font-weight:700;}
+  .topbar .crumbs{color:var(--gray-2);font-size:12px;margin-top:4px;}
+  .topbar .right{margin-left:auto;display:flex;align-items:center;gap:18px;}
+  .search{border:1px solid var(--line);border-radius:10px;padding:8px 14px;width:240px;color:var(--gray-2);}
+  .bell{color:var(--red);font-size:18px;}
+  .admin{display:flex;align-items:center;gap:8px;color:var(--ink);}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#D9DEE5;display:flex;align-items:center;justify-content:center;color:#fff;}
+
+  .content{padding:24px 28px;}
+
+  /* 筛选条 */
+  .filter{background:var(--card);border-radius:var(--radius);padding:18px 20px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;margin-bottom:20px;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:12px;color:var(--gray);}
+  .field input,.field select{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fff;min-width:170px;color:var(--ink);}
+  .btns{display:flex;gap:10px;margin-left:auto;}
+  .btn{border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer;border:1px solid transparent;}
+  .btn-primary{background:var(--red);color:#fff;}
+  .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink);}
+
+  /* 主体两栏 */
+  .panes{display:flex;gap:20px;align-items:stretch;}
+  .timeline{width:430px;flex-shrink:0;background:var(--card);border-radius:var(--radius);padding:18px;}
+  .pane-title{font-size:16px;font-weight:700;margin-bottom:14px;}
+  .pane-sub{font-size:12px;color:var(--gray-2);margin-top:-10px;margin-bottom:14px;}
+
+  .item{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;cursor:pointer;}
+  .item.active{border-color:var(--red-line);background:var(--red-bg);}
+  .item .row1{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .tag{font-size:12px;border-radius:6px;padding:2px 8px;}
+  .tag.save{background:var(--blue-bg);color:var(--blue);}
+  .tag.edit{background:var(--amber-bg);color:var(--amber);}
+  .tag.create{background:var(--green-bg);color:var(--green);}
+  .tag.bind{background:var(--red-bg);color:var(--red);}
+  .item .obj{font-weight:600;}
+  .item .meta{color:var(--gray-2);font-size:12px;margin-top:4px;}
+  .item .sum{color:var(--gray);font-size:13px;margin-top:6px;line-height:1.5;}
+
+  /* 对比面板 */
+  .diff{flex:1;background:var(--card);border-radius:var(--radius);padding:22px;min-width:0;}
+  .diff-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
+  .diff-head h2{font-size:17px;font-weight:700;}
+  .ver-pick{display:flex;align-items:center;gap:8px;color:var(--gray);font-size:13px;}
+  .ver-chip{border:1px solid var(--line);border-radius:8px;padding:6px 12px;background:#fff;}
+  .ver-chip.cur{border-color:var(--red-line);color:var(--red);background:var(--red-bg);font-weight:600;}
+  .legend{display:flex;gap:16px;font-size:12px;color:var(--gray);margin-left:auto;align-items:center;}
+  .lg{display:inline-flex;align-items:center;gap:6px;}
+  .dot{width:10px;height:10px;border-radius:3px;display:inline-block;}
+  .dot.add{background:var(--green);} .dot.del{background:var(--red);} .dot.chg{background:var(--amber);}
+
+  .group{margin-top:22px;}
+  .group h3{font-size:14px;font-weight:600;margin-bottom:12px;padding-left:10px;border-left:3px solid var(--red);}
+  .seq{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .station{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff;min-width:150px;}
+  .station .no{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;align-items:center;justify-content:center;margin-right:6px;}
+  .station .code{color:var(--blue);font-weight:700;}
+  .station .name{margin-top:4px;color:var(--ink);}
+  .arrow-x{color:var(--gray-2);}
+  .station.add{border-color:var(--green);background:var(--green-bg);}
+  .station.del{border-color:var(--red);background:var(--red-bg);text-decoration:line-through;}
+
+  .res-row{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px dashed var(--line);flex-wrap:wrap;}
+  .res-row .k{width:96px;color:var(--gray);}
+  .chip{border-radius:6px;padding:4px 10px;font-size:13px;}
+  .chip.gray{background:#F2F3F5;color:var(--ink);}
+  .chip.add{background:var(--green-bg);color:var(--green);}
+  .chip.del{background:var(--red-bg);color:var(--red);}
+
+  table.diff-table{width:100%;border-collapse:collapse;margin-top:6px;}
+  table.diff-table th,table.diff-table td{text-align:left;padding:10px 12px;border-top:1px solid var(--line);font-size:13px;}
+  table.diff-table th{color:var(--gray);font-weight:500;background:#FAFBFC;}
+  td.old{color:var(--gray);}
+  td.new.chg{color:var(--amber);background:var(--amber-bg);border-radius:6px;}
+  .tag-unchanged{color:var(--gray-2);font-size:12px;}
+
+  .diff-foot{margin-top:24px;display:flex;justify-content:flex-end;gap:12px;border-top:1px solid var(--line);padding-top:18px;}
+  .note{font-size:12px;color:var(--gray-2);margin-right:auto;align-self:center;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 左侧导航 -->
+  <aside class="side">
+    <div class="logo"><img src="../标签/DAIMON_ROBOTICS_logo.png" alt="DAIMON ROBOTICS"></div>
+    <nav class="menu">
+      <div class="mi"><span class="ic">⌂</span>主管看板</div>
+      <div class="mi"><span class="ic">▤</span>工单管理</div>
+      <div class="mi"><span class="ic">♧</span>站点过站 <span class="arrow">▾</span></div>
+      <div class="mi"><span class="ic">▣</span>包装出库</div>
+      <div class="menu-group">数据追溯</div>
+      <div class="mi active sub"><span class="ic">⟳</span>变更历史</div>
+      <div class="mi sub"><span class="ic">≡</span>过站履历</div>
+      <div class="mi"><span class="ic">⚠</span>不良处置</div>
+      <div class="menu-group">物料管理</div>
+      <div class="mi sub"><span class="ic">▥</span>产品资料</div>
+      <div class="mi sub"><span class="ic">⇪</span>SN 批量建档</div>
+      <div class="menu-group">系统管理</div>
+      <div class="mi sub"><span class="ic">⚙</span>工艺管理</div>
+      <div class="mi sub"><span class="ic">⊞</span>流程模板</div>
+    </nav>
+  </aside>
+
+  <!-- 主区 -->
+  <section class="main">
+    <header class="topbar">
+      <div class="titles">
+        <h1>变更追溯 · 版本历史</h1>
+        <div class="crumbs">数据追溯 / 变更历史</div>
+      </div>
+      <div class="right">
+        <div class="search">搜索对象、操作人或摘要</div>
+        <div class="bell">🔔</div>
+        <div class="admin"><div class="avatar">管</div>管理员 ▾</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <!-- 筛选条 -->
+      <div class="filter">
+        <div class="field"><label>对象类型</label>
+          <select><option>全部</option><option>流程站点</option><option>产品</option><option>关联关系</option><option>工单流程</option></select>
+        </div>
+        <div class="field"><label>对象编码 / 名称</label>
+          <input placeholder="如 P0001 / OP10">
+        </div>
+        <div class="field"><label>操作人</label>
+          <select><option>全部</option><option>admin</option><option>张工</option><option>李工</option></select>
+        </div>
+        <div class="field"><label>时间范围</label>
+          <input placeholder="2026-11-25 ~ 2026-12-01">
+        </div>
+        <div class="btns">
+          <button class="btn btn-ghost">重置</button>
+          <button class="btn btn-primary">查询</button>
+        </div>
+      </div>
+
+      <div class="panes">
+
+        <!-- 版本时间线 -->
+        <div class="timeline">
+          <div class="pane-title">变更版本时间线</div>
+          <div class="pane-sub">默认按时间倒序，共 12 条</div>
+
+          <div class="item active">
+            <div class="row1"><span class="tag save">流程站点保存</span><span class="obj">夹爪主线</span></div>
+            <div class="meta">admin · 2026-12-01 10:24 · 版本 V3</div>
+            <div class="sum">站点 4→4；新增不良码 NG-11 外观划伤；调整 OP30 测试节拍参数。</div>
+          </div>
+
+          <div class="item">
+            <div class="row1"><span class="tag edit">产品编辑</span><span class="obj">P0001 · V2.5 无本体数采夹爪</span></div>
+            <div class="meta">张工 · 2026-11-30 16:05 · 版本 V2</div>
+            <div class="sum">关联设备新增 EQ0001 V2.5 夹爪工装；工艺路线不变。</div>
+          </div>
+
+          <div class="item">
+            <div class="row1"><span class="tag create">产品新建</span><span class="obj">P0001 · V2.5 无本体数采夹爪</span></div>
+            <div class="meta">admin · 2026-11-28 09:12 · 版本 V1</div>
+            <div class="sum">接入模板「夹爪主线 V1」；SN 建档 120 条，左件 Z / 右件 Y。</div>
+          </div>
+
+          <div class="item">
+            <div class="row1"><span class="tag bind">关联绑定</span><span class="obj">P0002 · V2.5 无本体数采背包</span></div>
+            <div class="meta">李工 · 2026-11-27 14:40 · 版本 V2</div>
+            <div class="sum">关联人员新增「夹爪测试员」；不良代码无变化。</div>
+          </div>
+
+          <div class="item">
+            <div class="row1"><span class="tag save">流程站点保存</span><span class="obj">夹爪主线</span></div>
+            <div class="meta">admin · 2026-11-25 11:30 · 版本 V2</div>
+            <div class="sum">新增包装入库站 PK10，排在 OP30 之后；维修站 R100 不变。</div>
+          </div>
+        </div>
+
+        <!-- 前后对比 -->
+        <div class="diff">
+          <div class="diff-head">
+            <h2>夹爪主线 · 流程站点配置</h2>
+            <div class="ver-pick">
+              <span class="ver-chip">V2</span>
+              <span>↔</span>
+              <span class="ver-chip cur">V3 当前</span>
+            </div>
+            <div class="legend">
+              <span class="lg"><span class="dot add"></span>新增</span>
+              <span class="lg"><span class="dot del"></span>删除</span>
+              <span class="lg"><span class="dot chg"></span>修改</span>
+            </div>
+          </div>
+
+          <!-- 站点序列 -->
+          <div class="group">
+            <h3>站点序列对比</h3>
+            <div class="seq">
+              <div class="station"><span class="no">1</span><span class="code">OP10</span><div class="name">夹爪测试</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station"><span class="no">2</span><span class="code">OP20</span><div class="name">外参标定</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station"><span class="no">3</span><span class="code">OP30</span><div class="name">数采测试</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station add"><span class="no">4</span><span class="code">PK10</span><div class="name">包装入库站</div></div>
+            </div>
+          </div>
+
+          <!-- 不良代码 -->
+          <div class="group">
+            <h3>不良代码</h3>
+            <div class="res-row">
+              <span class="k">原有</span>
+              <span class="chip gray">NG-02 装配偏移</span>
+            </div>
+            <div class="res-row">
+              <span class="k">新增</span>
+              <span class="chip add">NG-11 外观划伤</span>
+            </div>
+          </div>
+
+          <!-- 字段修改 -->
+          <div class="group">
+            <h3>字段修改明细</h3>
+            <table class="diff-table">
+              <thead><tr><th>字段</th><th>旧值（V2）</th><th>新值（V3）</th></tr></thead>
+              <tbody>
+                <tr>
+                  <td>OP30 · 测试节拍参数</td>
+                  <td class="old">12 s</td>
+                  <td class="new chg">10 s</td>
+                </tr>
+                <tr>
+                  <td>维修回站目标</td>
+                  <td class="old">R100 维修站</td>
+                  <td><span class="tag-unchanged">无变化</span></td>
+                </tr>
+                <tr>
+                  <td>关联设备 / 人员</td>
+                  <td class="old">—</td>
+                  <td><span class="tag-unchanged">无变化</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="diff-foot">
+            <div class="note">回滚为 P2 能力，操作前需二次确认；回滚动作本身将再记一条变更记录。</div>
+            <button class="btn btn-ghost">导出本次对比</button>
+            <button class="btn btn-primary">回滚到此版本</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

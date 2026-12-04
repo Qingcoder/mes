@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updatedAt": "2026-11-28T12:34:29.550450Z",
+  "updatedAt": "2026-12-03T07:41:51.500022Z",
   "items": {
     "role_004": {
       "avatar": "C",
@@ -273,10 +273,10 @@
     "RB-30748": {
       "avatar": "站",
       "updatedBy": "admin",
-      "updatedAt": "2026-11-27T01:11:25.418232Z",
+      "updatedAt": "2026-12-01T10:03:08.665423Z",
       "combination": {
         "code": "RB-30748",
-        "name": "工艺",
+        "name": "夹爪测试",
         "modules": [
           {
             "key": "method",
@@ -439,18 +439,40 @@
           "func_station_op",
           "func_rework_op"
         ]
-      }
+      },
+      "accountType": "现场作业"
     },
     "RB-063": {
       "accountType": "生产管理",
       "updatedBy": "admin",
-      "updatedAt": "2026-11-27T04:20:53.141577Z"
+      "updatedAt": "2026-12-03T01:18:02.038168Z"
     },
     "role_001": {
       "avatar": "操",
       "updatedBy": "admin",
-      "updatedAt": "2026-11-28T11:42:46.549705Z",
-      "accountType": "现场作业"
+      "updatedAt": "2026-12-03T07:41:51.500019Z",
+      "accountType": "工程维护",
+      "deleted": false,
+      "deletedSnapshot": {
+        "code": "role_001",
+        "name": "站点工程人员",
+        "description": "可维护站点工单等",
+        "avatar": "操",
+        "accountType": "工程维护",
+        "builtin": false,
+        "user_count": 0,
+        "accounts": [],
+        "created_by": "system",
+        "permissions": [
+          "pack:op",
+          "rework:op",
+          "station:op"
+        ],
+        "perm_mode_code": "PM-003",
+        "combination": {}
+      },
+      "restoredAt": "2026-12-03T07:41:51.500015Z",
+      "restoredBy": "admin"
     },
     "role_002": {
       "avatar": "一",

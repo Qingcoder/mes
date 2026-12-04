@@ -51,7 +51,7 @@ app.add_middleware(
     allow_methods=["*"], allow_headers=["*"],
 )
 
-from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard, ncr, first_station  # noqa: E402  扩展路由需在主应用创建后注册
+from .routers import unified, roles, search, collection, access, custom_sites, domain_config, persons, module_skeleton, function_tree, process_design, defect_codes, product_profiles, environment, equipment, account, sn_library, quality_dashboard, ncr, first_station, flow_template, change_trace, sn_reassign, person_lifecycle, station_delete, sn_batch_ops  # noqa: E402  扩展路由需在主应用创建后注册
 app.include_router(unified.router)
 app.include_router(roles.router)
 app.include_router(search.router)
@@ -72,6 +72,12 @@ app.include_router(sn_library.router)
 app.include_router(quality_dashboard.router)
 app.include_router(ncr.router)
 app.include_router(first_station.router)
+app.include_router(flow_template.router)
+app.include_router(change_trace.router)
+app.include_router(sn_reassign.router)
+app.include_router(person_lifecycle.router)
+app.include_router(station_delete.router)
+app.include_router(sn_batch_ops.router)
 
 
 get_db = deps.get_db
@@ -93,7 +99,7 @@ DEFAULT_ROLE_PERMS = ["station:op", "rework:op", "pack:op"]
 ROLE_TEMPLATE_PERMS = {
     "作业岗": ["station:op", "rework:op", "pack:op"],
     "主管岗": ["dashboard:view", "wo:view", "wo:create", "sn:import", "query:view"],
-    "质量岗": ["quality:manage", "query:view"],
+    "质量岗": ["quality:manage", "query:view", "sn:freeze"],
     "管理岗": [
         "person:manage", "machine:manage", "material:manage", "method:manage",
         "environment:manage", "system:user:manage", "system:role:manage", "system:access:manage",
@@ -253,10 +259,124 @@ def _migrate_station_record_remark(db: Session) -> None:
     db.commit()
 
 
+def _migrate_box_pack_fields(db: Session) -> None:
+    """箱表迁移：补齐新列；wo_id 由 NOT NULL 改为可空需重建表。
+
+    解耦口径：箱级不再绑定单一工单，改存 product；工单追溯下放到箱内每条 SN。
+    注意：重建 boxes 时先摘掉 box_items，否则 SQLite 会把其外键一并改名为临时表。
+    """
+    from sqlalchemy import text as _text
+
+    columns = {row[1]: row for row in db.execute(_text("PRAGMA table_info(boxes)")).fetchall()}
+    if not columns:
+        return
+
+    for col, ddl in [
+        ("operator", "operator VARCHAR(64)"),
+        ("customer", "customer VARCHAR(128)"),
+        ("product", "product VARCHAR(64)"),
+        ("customer_code", "customer_code VARCHAR(64)"),
+        ("attachments", "attachments TEXT"),
+        ("remark", "remark VARCHAR(256)"),
+    ]:
+        if col not in columns:
+            db.execute(_text(f"ALTER TABLE boxes ADD COLUMN {ddl}"))
+    db.commit()
+
+    rows = db.execute(_text("PRAGMA table_info(boxes)")).fetchall()
+    wo_col = next((r for r in rows if r[1] == "wo_id"), None)
+    need_rebuild = bool(wo_col) and int(wo_col[3] or 0) == 1
+
+    if need_rebuild:
+        cols = [r[1] for r in rows]
+        db.commit()
+        db.execute(_text("PRAGMA foreign_keys=OFF"))
+        db.execute(_text("DROP TABLE IF EXISTS box_items"))
+        db.execute(_text("ALTER TABLE boxes RENAME TO boxes_legacy"))
+        db.execute(_text("""
+            CREATE TABLE boxes (
+                id INTEGER NOT NULL PRIMARY KEY,
+                box_no VARCHAR(64) NOT NULL,
+                wo_id INTEGER,
+                product VARCHAR(64),
+                qty INTEGER,
+                status VARCHAR(32),
+                operator VARCHAR(64),
+                customer VARCHAR(128),
+                customer_code VARCHAR(64),
+                attachments TEXT,
+                remark VARCHAR(256),
+                created_at DATETIME,
+                closed_at DATETIME,
+                FOREIGN KEY(wo_id) REFERENCES wos (id),
+                UNIQUE (box_no)
+            )
+        """))
+        keep = [c for c in [
+            "id", "box_no", "wo_id", "product", "qty", "status", "operator",
+            "customer", "customer_code", "attachments", "remark", "created_at", "closed_at",
+        ] if c in cols]
+        db.execute(_text(
+            f"INSERT INTO boxes ({', '.join(keep)}) SELECT {', '.join(keep)} FROM boxes_legacy"))
+        db.execute(_text("DROP TABLE boxes_legacy"))
+        db.execute(_text("CREATE UNIQUE INDEX IF NOT EXISTS ix_boxes_box_no ON boxes (box_no)"))
+        db.commit()
+        db.execute(_text("PRAGMA foreign_keys=ON"))
+
+    # 箱内明细表：若外键指向已删除的临时表，先重建
+    existing = db.execute(_text(
+        "SELECT sql FROM sqlite_master WHERE type='table' AND name='box_items'")).fetchone()
+    if existing and "boxes_legacy" in (existing[0] or ""):
+        db.execute(_text("DROP TABLE box_items"))
+    db.execute(_text("""
+        CREATE TABLE IF NOT EXISTS box_items (
+            id INTEGER NOT NULL PRIMARY KEY,
+            box_id INTEGER NOT NULL,
+            source VARCHAR(16),
+            unit_id INTEGER,
+            sn VARCHAR(64),
+            name VARCHAR(128),
+            spec VARCHAR(128),
+            qty INTEGER,
+            status VARCHAR(32),
+            remark VARCHAR(256),
+            created_at DATETIME,
+            FOREIGN KEY(box_id) REFERENCES boxes (id),
+            FOREIGN KEY(unit_id) REFERENCES units (id)
+        )
+    """))
+    db.execute(_text("CREATE INDEX IF NOT EXISTS ix_box_items_box_id ON box_items (box_id)"))
+    db.commit()
+
+
+def _migrate_account_status(db: Session) -> None:
+    """幂等补齐账号状态列。"""
+    from sqlalchemy import text as _text
+    cols = {row[1] for row in db.execute(_text("PRAGMA table_info(accounts)")).fetchall()}
+    if "status" not in cols:
+        db.execute(_text("ALTER TABLE accounts ADD COLUMN status VARCHAR(16) DEFAULT 'active'"))
+        db.execute(_text("UPDATE accounts SET status='active' WHERE status IS NULL"))
+        db.commit()
+
+
+def _migrate_unit_freeze_fields(db: Session) -> None:
+    """幂等补齐单位表冻结列（create_all 不会给已有表加列）。"""
+    from sqlalchemy import text
+    columns = {row[1] for row in db.execute(text("PRAGMA table_info(units)")).fetchall()}
+    if "frozen" not in columns:
+        db.execute(text("ALTER TABLE units ADD COLUMN frozen BOOLEAN DEFAULT 0"))
+    if "frozen_station" not in columns:
+        db.execute(text("ALTER TABLE units ADD COLUMN frozen_station VARCHAR(64)"))
+    db.commit()
+
+
 def seed(db: Session):
     _migrate_sn_replace_columns(db)
     _migrate_wo_flows_column(db)
     _migrate_station_record_remark(db)
+    _migrate_box_pack_fields(db)
+    _migrate_account_status(db)
+    _migrate_unit_freeze_fields(db)
     ensure_default_permissions(db)
     if db.query(models.Account).count() == 0:
         db.add(models.Account(username="admin", password="123456", name="系统管理员", role="admin"))
@@ -301,6 +421,8 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     a = db.query(models.Account).filter_by(username=(body.username or "").strip()).first()
     if not a or not auth.verify_password(body.password, a.password):
         return LoginOut(ok=False, msg="账号或密码错误")
+    if getattr(a, "status", "active") == "disabled":
+        return LoginOut(ok=False, msg="账号已停用，请联系管理员")
     if auth.needs_rehash(a.password):
         a.password = auth.hash_password(body.password)
         db.commit()
@@ -456,8 +578,6 @@ def create_wo(body: WOIn, db: Session = Depends(get_db)):
         # 产品按编码精确关联（同名产品存在时不会挂错对象）
         "relatedProducts": [{"code": product_code}],
         "relatedStations": [{"code": relation_store.resolve_relation_code("station", value, db)} for value in stations],
-        "relatedEquipment": body.relatedEquipment,
-        "relatedPersons": body.relatedPersons,
     }
     relation_store.apply_full_selection("workOrder", wo.wo_no, desired, db)
     relation_store.sync_all(db)
@@ -651,6 +771,8 @@ def station(body: StationIn, db: Session = Depends(get_db)):
     u = db.query(models.Unit).filter_by(sn=body.sn).first()
     if not u:
         raise HTTPException(404, "SN 不存在")
+    if u.frozen and body.station != (u.frozen_station or u.current_station):
+        raise HTTPException(400, f"SN 已冻结在 {u.frozen_station or u.current_station} 站，需质量人员解锁后才能过站")
     wo = db.get(models.WorkOrder,u.wo_id)
     stations = wo.stations or []
 
@@ -724,6 +846,31 @@ def station(body: StationIn, db: Session = Depends(get_db)):
 
 
 # ---- 返修回当前站 ----
+@app.post("/api/sn/{sn}/freeze", dependencies=[Depends(require_perm("sn:freeze"))])
+def freeze_sn(sn: str, db: Session = Depends(get_db)):
+    """质量冻结：SN 固定在当前站别，解锁前不能流转到下一站或装箱。"""
+    code = (sn or "").strip().upper()
+    u = db.query(models.Unit).filter_by(sn=code).first()
+    if not u:
+        raise HTTPException(404, "SN 不存在")
+    u.frozen = True
+    u.frozen_station = u.current_station or ""
+    write_audit(db, "system", "sn.freeze", code, f"station={u.frozen_station}", commit=True)
+    return {"ok": True, "sn": code, "frozen": True, "frozenStation": u.frozen_station}
+
+
+@app.post("/api/sn/{sn}/unfreeze", dependencies=[Depends(require_perm("sn:freeze"))])
+def unfreeze_sn(sn: str, db: Session = Depends(get_db)):
+    code = (sn or "").strip().upper()
+    u = db.query(models.Unit).filter_by(sn=code).first()
+    if not u:
+        raise HTTPException(404, "SN 不存在")
+    u.frozen = False
+    u.frozen_station = None
+    write_audit(db, "system", "sn.unfreeze", code, "", commit=True)
+    return {"ok": True, "sn": code, "frozen": False, "frozenStation": ""}
+
+
 @app.post("/api/wos/{wo_id}/sns/{sn}/rework", dependencies=[Depends(require_perm("rework:op"))])
 def rework(wo_id: int, sn: str, db: Session = Depends(get_db)):
     u = db.query(models.Unit).filter_by(sn=sn, wo_id=wo_id).first()
@@ -745,34 +892,127 @@ def rework(wo_id: int, sn: str, db: Session = Depends(get_db)):
     return {"ok": True, "state": u.state, "currentStation": back_station, "msg": f"已回到 {back_station} 站重测"}
 
 
-# ---- 包装出库 ----
-@app.post("/api/pack", dependencies=[Depends(require_perm("pack:op"))])
+# ---- 包装出库 · 站点化 ----
+@app.get("/api/pack/customers", dependencies=[Depends(require_perm("pack:op"))])
+def pack_customers(db: Session = Depends(get_db)):
+    """历史客户：从封箱记录去重聚合，最近使用在前。首次为空。"""
+    rows = (
+        db.query(models.Box.customer, models.Box.customer_code, func.max(models.Box.created_at))
+        .filter(models.Box.customer.isnot(None), models.Box.customer != "")
+        .group_by(models.Box.customer, models.Box.customer_code)
+        .order_by(func.max(models.Box.created_at).desc())
+        .limit(100)
+        .all()
+    )
+    return {"items": [{"name": c or "", "code": code or ""} for c, code, _ in rows]}
+
+
+@app.get("/api/pack/attachments-template", dependencies=[Depends(require_perm("pack:op"))])
+def pack_attachments_template(product: str = "", db: Session = Depends(get_db)):
+    """随箱附件模板：库里已有产品带默认清单；非库产品返回空，由包装员自填。"""
+    from . import product_profiles_store
+    code = (product or "").strip()
+    profile = None
+    if code:
+        try:
+            profile = product_profiles_store.find_product_by_code(code)
+        except Exception:
+            profile = None
+    if not profile:
+        return {"fromLibrary": False, "product": code, "items": []}
+    items = profile.get("packAttachments") or []
+    if not items:
+        items = [{"name": "合格证", "checked": True, "note": ""},
+                 {"name": "说明书", "checked": True, "note": ""}]
+    return {"fromLibrary": True, "product": code, "items": items}
+
+
+@app.get("/api/pack/queue", dependencies=[Depends(require_perm("pack:op"))])
+def pack_queue(product: str = "", limit: int = 200, db: Session = Depends(get_db)):
+    """待选配队列：本流程已过完站、未装箱的 SN，按产品归集。"""
+    query = db.query(models.Unit).filter(
+        models.Unit.state == "station_done", models.Unit.box_no.is_(None))
+    if product:
+        wo_ids = [w.id for w in db.query(models.WorkOrder).filter(
+            models.WorkOrder.product == product).all()]
+        query = query.filter(models.Unit.wo_id.in_(wo_ids or [0]))
+    units = query.order_by(models.Unit.id.desc()).limit(min(max(limit, 1), 500)).all()
+    wo_map = {w.id: w for w in db.query(models.WorkOrder).all()}
+    return {"items": [{
+        "sn": u.sn,
+        "state": u.state,
+        "woNo": wo_map[u.wo_id].wo_no if u.wo_id in wo_map else "",
+        "product": wo_map[u.wo_id].product if u.wo_id in wo_map else "",
+        "frozen": bool(u.frozen),
+    } for u in units]}
+
+
+@app.post("/api/pack/close", dependencies=[Depends(require_perm("pack:op"))])
 def pack(body: PackIn, db: Session = Depends(get_db)):
-    units = db.query(models.Unit).filter(models.Unit.sn.in_(body.sns)).all()
-    if len(units) != len(set(body.sns)):
+    """封箱出库：本流程 SN + 流程外物品混合入箱，记录来源与状态，不做强拦截。"""
+    import json as _json
+
+    if not body.box_no.strip():
+        raise HTTPException(400, "箱号不能为空")
+    if db.query(models.Box).filter_by(box_no=body.box_no.strip()).first():
+        raise HTTPException(409, f"箱号 {body.box_no} 已存在")
+    if not body.sns and not body.externals:
+        raise HTTPException(400, "箱内至少需要一件物品（本流程 SN 或流程外物品）")
+
+    units = db.query(models.Unit).filter(models.Unit.sn.in_(body.sns)).all() if body.sns else []
+    if len(units) != len(set(body.sns or [])):
         raise HTTPException(400, "有 SN 不存在")
-    wo_ids = {u.wo_id for u in units}
-    if len(wo_ids) != 1:
-        raise HTTPException(400, "一箱只能装同一工单的 SN")
-    wo = db.get(models.WorkOrder, next(iter(wo_ids)))
+    if any(u.box_no for u in units):
+        raise HTTPException(400, "有 SN 已装入其他箱")
+    state_map = {u.sn: u.state for u in units}
+
+    product = (body.product or "").strip()
+    if not product and units:
+        first_wo = db.get(models.WorkOrder, units[0].wo_id)
+        product = (first_wo.product if first_wo else "") or ""
+
+    box = models.Box(
+        box_no=body.box_no.strip(),
+        wo_id=units[0].wo_id if units else None,
+        product=product,
+        qty=len(units) + sum(max(1, int(x.qty or 1)) for x in body.externals),
+        status="closed",
+        operator=body.operator or "",
+        customer=(body.customer or "").strip(),
+        customer_code=(body.customer_code or "").strip(),
+        attachments=_json.dumps([a.model_dump() for a in body.attachments], ensure_ascii=False),
+        remark=(body.remark or "").strip(),
+        closed_at=datetime.utcnow(),
+    )
+    db.add(box)
+    db.flush()
 
     for u in units:
-        if u.state != "station_done":
-            raise HTTPException(400, f"SN {u.sn} 未通过全部站点，不能装箱")
-
-    box = models.Box(box_no=body.box_no, wo_id=wo.id, qty=len(units), status="closed", closed_at=datetime.utcnow())
-    db.add(box); db.flush()
-    for u in units:
-        u.state = "packed"; u.box_no = body.box_no
+        db.add(models.BoxItem(box_id=box.id, source="unit", unit_id=u.id, sn=u.sn,
+                              qty=1, status=u.state, remark=""))
+        u.state = "packed"
+        u.box_no = box.box_no
+        wo = db.get(models.WorkOrder, u.wo_id)
         write_audit(db, body.operator or "system", "pack.close", u.sn,
-                    f"box={body.box_no}; wo={wo.wo_no}")
-    packed_qty = db.query(models.Box).filter_by(wo_id=wo.id, status="closed").with_entities(
-        func.coalesce(func.sum(models.Box.qty), 0)
-    ).scalar()
-    if wo.plan_qty and packed_qty >= wo.plan_qty:
-        wo.status = "finished"
+                    f"box={box.box_no}; wo={wo.wo_no if wo else ''}; state={state_map.get(u.sn)}")
+    for item in body.externals:
+        db.add(models.BoxItem(box_id=box.id, source="external", name=item.name,
+                              spec=item.spec, qty=max(1, int(item.qty or 1)),
+                              status="external", remark=item.remark or "未过本流程"))
+        write_audit(db, body.operator or "system", "pack.external", box.box_no,
+                    f"{item.name}/{item.spec} x{item.qty}")
+
+    for wo_id in {u.wo_id for u in units}:
+        wo = db.get(models.WorkOrder, wo_id)
+        if wo and wo.plan_qty:
+            packed = db.query(func.count(models.Unit.id)).filter(
+                models.Unit.wo_id == wo.id, models.Unit.state == "packed"
+            ).scalar() or 0
+            if packed >= wo.plan_qty:
+                wo.status = "finished"
     db.commit()
-    return {"ok": True, "box_no": body.box_no, "qty": len(units)}
+    return {"ok": True, "box_no": box.box_no, "qty": box.qty,
+            "units": len(units), "externals": len(body.externals)}
 
 
 # ---- 查询 ----
@@ -813,10 +1053,37 @@ def query_box(box_no: str, db: Session = Depends(get_db)):
     box = db.query(models.Box).filter_by(box_no=box_no).first()
     if not box:
         raise HTTPException(404, "箱号不存在")
-    wo = db.get(models.WorkOrder,box.wo_id)
+    import json as _json
+    wo = db.get(models.WorkOrder, box.wo_id) if box.wo_id else None
+    items = db.query(models.BoxItem).filter_by(box_id=box.id).all()
+    try:
+        attachments = _json.loads(box.attachments or "[]")
+    except Exception:
+        attachments = []
+    detail_items = []
+    for it in items:
+        item_wo_no = ""
+        if it.unit_id:
+            unit = db.get(models.Unit, it.unit_id)
+            if unit and unit.wo_id:
+                item_wo = db.get(models.WorkOrder, unit.wo_id)
+                item_wo_no = item_wo.wo_no if item_wo else ""
+        detail_items.append({
+            "source": it.source, "sn": it.sn or "", "name": it.name or "",
+            "spec": it.spec or "", "qty": it.qty, "status": it.status or "",
+            "remark": it.remark or "", "woNo": item_wo_no,
+        })
     return {
-        "box": BoxLine.from_orm(box),
-        "wo_no": wo.wo_no if wo else None,
+        "box": {
+            "id": box.id, "box_no": box.box_no, "wo_no": wo.wo_no if wo else None,
+            "product": box.product or "", "qty": box.qty, "status": box.status,
+            "operator": box.operator or "", "customer": box.customer or "",
+            "customerCode": box.customer_code or "", "remark": box.remark or "",
+            "attachments": attachments,
+            "createdAt": box.created_at.isoformat() if box.created_at else None,
+            "closedAt": box.closed_at.isoformat() if box.closed_at else None,
+        },
+        "items": detail_items,
         "sns": [u.sn for u in db.query(models.Unit).filter_by(box_no=box_no).all()],
     }
 

@@ -8,7 +8,7 @@ import secrets
 import string
 from typing import Any, List
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
@@ -147,8 +147,21 @@ def list_people(
     account: models.Account = Depends(auth.current_account),
     db: Session = Depends(get_db),
 ):
+    """人员列表：以 Account 表为唯一主源，personnel.json 的档案作为扩展。
+
+    历史问题：列表只读 personnel_store.persons（常为空或仅一人），而真实账号在
+    Account 表，导致页面只显示一条。这里改为账号全量 + 档案合并。
+    """
     _require_view(db, account)
-    return {"items": [_merge(db, p) for p in personnel_store.list_persons()]}
+    profiles = {str(p.get("username") or "").strip(): p for p in personnel_store.list_persons()}
+    items = []
+    for acc in db.query(models.Account).order_by(models.Account.id).all():
+        meta = dict(profiles.get(acc.username) or {})
+        meta["username"] = acc.username
+        meta.setdefault("name", acc.name or "")
+        meta.setdefault("status", "active")
+        items.append(_merge(db, meta))
+    return {"items": items}
 
 
 @router.get("/options")
@@ -158,12 +171,13 @@ def person_options(
 ):
     """全局管理模块可读取的轻量人员字典。"""
     items = []
-    for p in personnel_store.list_persons():
-        username = p.get("username", "")
-        account = db.query(models.Account).filter_by(username=username).first()
+    profiles = {str(p.get("username") or "").strip(): p for p in personnel_store.list_persons()}
+    for acc in db.query(models.Account).order_by(models.Account.id).all():
+        username = acc.username
+        p = profiles.get(username) or {}
         items.append({
             "username": username,
-            "name": account.name if account else "",
+            "name": acc.name or "",
             "department": p.get("department", ""),
             "position": p.get("position", ""),
             "parentUsername": p.get("parentUsername", ""),
@@ -171,6 +185,20 @@ def person_options(
             "moduleGrants": p.get("moduleGrants", {}),
             "subordinates": _subordinates(username),
         })
+    return {"items": items}
+
+
+@router.get("/by-permission")
+def persons_by_permission(
+    code: str = Query(..., description="权限点编码"),
+    _account: models.Account = Depends(auth.current_account),
+    db: Session = Depends(get_db),
+):
+    """按权限点返回可选操作人（账号维度，管理员默认可选）。"""
+    items = []
+    for row in db.query(models.Account).order_by(models.Account.name.asc()).all():
+        if row.role == "admin" or code in personnel_store.effective_permissions(db, row.username, row.role):
+            items.append({"username": row.username, "name": row.name or row.username})
     return {"items": items}
 
 

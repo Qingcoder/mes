@@ -1,0 +1,20 @@
+/* 戴盟 MES 设计令牌 v1.0（按设计稿 README 锁定色板） */
+:root {
+  --dm-red-500: #E61736;
+  --dm-red-600: #BC122F;
+  --dm-red-50: #FDECEA;
+  --dm-success: #1A7A4C;
+  --dm-success-50: #E8F4EE;
+  --dm-warning: #C77700;
+  --dm-warning-50: #FFF3E2;
+  --dm-info: #2B6CB0;
+  --dm-text-1: #2B2E31;
+  --dm-text-2: #484B4E;
+  --dm-text-3: #8C9199;
+  --dm-border: #E6E8EB;
+  --dm-bg: #F4F5F7;
+  --dm-card: #FFFFFF;
+  --dm-radius-card: 10px;
+  --dm-radius-phone: 14px;
+  --dm-mono: Consolas, Menlo, ui-monospace, monospace;
+}

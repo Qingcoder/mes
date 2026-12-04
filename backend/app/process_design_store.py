@@ -206,6 +206,7 @@ def _read_raw() -> Dict[str, Any]:
     config.setdefault("options", _default_config()["options"])
     if _migrate_station_types(config):
         _write_raw(config)
+
     return config
 
 
@@ -320,8 +321,11 @@ def normalize_config(payload: Any) -> Dict[str, Any]:
         raise ValueError("工艺站点设计配置格式不正确")
     groups = payload.get("groups") or []
     stations = payload.get("stations") or []
+    edges = payload.get("edges") or []
     if not isinstance(groups, list) or not isinstance(stations, list):
         raise ValueError("分组和站点必须是数组")
+    if not isinstance(edges, list):
+        raise ValueError("流程边必须是数组")
 
     group_ids: set[str] = set()
     for group in groups:
@@ -594,3 +598,98 @@ def save_master_config(patch: Dict[str, Any], db: Session, actor: str) -> Dict[s
             commit=True,
         )
     return config
+
+
+def validate_dag(config: Dict[str, Any]) -> Dict[str, Any]:
+    """网状流程校验：环检测与孤立节点。"""
+    stations = config.get("stations") or []
+    edges = config.get("edges") or []
+    codes = [str(item.get("code") or "").upper() for item in stations if item.get("code")]
+    outgoing: Dict[str, list[str]] = {}
+    indeg = {code: 0 for code in codes}
+    for edge in edges:
+        source = str(edge.get("source") or "").upper()
+        target = str(edge.get("target") or "").upper()
+        if source and target:
+            outgoing.setdefault(source, []).append(target)
+            if target in indeg:
+                indeg[target] += 1
+    # Kahn 拓扑检测环
+    queue = [code for code, degree in indeg.items() if degree == 0]
+    visited = 0
+    while queue:
+        node = queue.pop()
+        visited += 1
+        for nxt in outgoing.get(node, []):
+            if nxt in indeg:
+                indeg[nxt] -= 1
+                if indeg[nxt] == 0:
+                    queue.append(nxt)
+    has_cycle = visited != len(codes)
+    isolated = [code for code in codes if not outgoing.get(code) and indeg.get(code, 0) == 0]
+    return {"ok": not has_cycle and not isolated, "hasCycle": has_cycle, "isolated": isolated}
+
+
+def migrate_linear_to_dag(config: Dict[str, Any]) -> Dict[str, Any]:
+    """把旧线性站点顺序迁移为节点+边结构，老字段保留。"""
+    stations = sorted(config.get("stations") or [], key=lambda item: int(item.get("order") or 0))
+    edges = []
+    for index, station in enumerate(stations[:-1]):
+        source = str(station.get("code") or "")
+        target = str(stations[index + 1].get("code") or "")
+        if source and target:
+            edges.append({
+                "id": f"edge_migrate_{index+1}",
+                "source": source, "target": target,
+                "condition": {"type": "result", "expr": "OK", "label": "过站合格"},
+                "scope": {"level": "flow", "productCode": ""},
+                "joinRule": "any",
+            })
+    repair_id = str((config.get("settings") or {}).get("repairStationId") or "")
+    repair = next((item for item in stations if str(item.get("id") or "") == repair_id), None)
+    if repair:
+        repair_code = str(repair.get("code") or "")
+        for station in stations:
+            old = str(station.get("returnStationId") or "")
+            if old and repair_code:
+                edges.append({
+                    "id": f"edge_return_{station.get('code')}",
+                    "source": repair_code, "target": old,
+                    "condition": {"type": "result", "expr": "OK", "label": "维修合格"},
+                    "scope": {"level": "flow", "productCode": ""},
+                    "joinRule": "any",
+                })
+                break
+    config["edges"] = edges
+    return config
+
+
+def next_stations(config: Dict[str, Any], station_code: str, result: str = "OK", product_code: str = "") -> list[str]:
+    """按当前站、判定结果与产品匹配出站边，返回可达后继站。"""
+    code = str(station_code or "").upper()
+    product = str(product_code or "").upper()
+    matched = []
+    for edge in config.get("edges") or []:
+        if str(edge.get("source") or "").upper() != code:
+            continue
+        condition = edge.get("condition") or {}
+        ctype = str(condition.get("type") or "result")
+        expr = str(condition.get("expr") or "").upper()
+        scope = edge.get("scope") or {}
+        level = str(scope.get("level") or "flow")
+        if level == "product" and scope.get("productCode") and str(scope["productCode"]).upper() != product:
+            continue
+        if ctype == "result" and expr and expr != str(result or "").upper():
+            continue
+        target = str(edge.get("target") or "")
+        if target and target not in matched:
+            matched.append(target)
+    if not matched and not (config.get("edges") or []):
+        # 旧线性数据未迁移时，退化为 order 顺序
+        stations = sorted(config.get("stations") or [], key=lambda item: int(item.get("order") or 0))
+        codes = [str(item.get("code") or "") for item in stations]
+        if code in codes:
+            index = codes.index(code)
+            if index + 1 < len(codes):
+                matched = [codes[index + 1]]
+    return matched

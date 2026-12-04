@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>流程模板管理页</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --green-bg:#EAF7EE;
+    --amber:#D97706; --amber-bg:#FEF3E2;
+    --radius:14px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:var(--bg);color:var(--ink);font-size:14px;}
+  .app{display:flex;min-height:100vh;}
+
+  .side{width:232px;background:var(--card);border-right:1px solid var(--line);flex-shrink:0;display:flex;flex-direction:column;}
+  .logo{padding:18px 20px;border-bottom:1px solid var(--line);}
+  .logo img{height:38px;}
+  .menu{padding:12px 10px;flex:1;}
+  .menu-group{color:var(--gray-2);font-size:12px;padding:14px 12px 6px;}
+  .mi{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:8px;color:var(--ink);cursor:pointer;margin-bottom:2px;}
+  .mi .ic{width:18px;text-align:center;}
+  .mi.active{background:var(--red-bg);color:var(--red);font-weight:600;box-shadow:inset 3px 0 0 var(--red);}
+  .mi.sub{padding-left:34px;}
+
+  .main{flex:1;display:flex;flex-direction:column;min-width:0;}
+  .topbar{background:var(--card);border-bottom:1px solid var(--line);padding:16px 28px;display:flex;align-items:center;gap:16px;}
+  .topbar .titles h1{font-size:22px;font-weight:700;}
+  .topbar .crumbs{color:var(--gray-2);font-size:12px;margin-top:4px;}
+  .topbar .right{margin-left:auto;display:flex;align-items:center;gap:18px;}
+  .search{border:1px solid var(--line);border-radius:10px;padding:8px 14px;width:240px;color:var(--gray-2);}
+  .bell{color:var(--red);font-size:18px;}
+  .admin{display:flex;align-items:center;gap:8px;}
+  .avatar{width:32px;height:32px;border-radius:50%;background:#D9DEE5;display:flex;align-items:center;justify-content:center;color:#fff;}
+
+  .content{padding:24px 28px;}
+
+  .notice{background:var(--blue-bg);color:var(--blue);border-radius:12px;padding:12px 16px;font-size:13px;margin-bottom:20px;line-height:1.6;}
+
+  .panes{display:flex;gap:20px;align-items:stretch;}
+  .list{width:400px;flex-shrink:0;background:var(--card);border-radius:var(--radius);padding:18px;}
+  .list-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+  .list-head .search{flex:1;width:auto;}
+  .pane-title{font-size:16px;font-weight:700;margin-bottom:14px;}
+
+  .tpl{border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px;cursor:pointer;}
+  .tpl.active{border-color:var(--red-line);background:var(--red-bg);}
+  .tpl .row1{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+  .tpl .name{font-weight:600;}
+  .ver{font-size:12px;border-radius:6px;padding:2px 8px;background:#F2F3F5;color:var(--gray);}
+  .ver.cur{background:var(--red-bg);color:var(--red);}
+  .status{margin-left:auto;font-size:12px;}
+  .status.on{color:var(--green);}
+  .status.off{color:var(--gray-2);}
+  .tpl .meta{color:var(--gray-2);font-size:12px;margin-top:4px;}
+  .tpl .sub{color:var(--gray);font-size:13px;margin-top:6px;}
+
+  .detail{flex:1;background:var(--card);border-radius:var(--radius);padding:22px;min-width:0;}
+  .detail-head{display:flex;align-items:center;gap:12px;margin-bottom:18px;}
+  .detail-head h2{font-size:17px;font-weight:700;}
+  .back{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 14px;color:var(--ink);cursor:pointer;}
+
+  .form-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:8px;}
+  .field{display:flex;flex-direction:column;gap:6px;}
+  .field label{font-size:12px;color:var(--gray);}
+  .field input,.field select{border:1px solid var(--line);border-radius:8px;padding:9px 12px;background:#fff;color:var(--ink);}
+  .field.full{grid-column:span 3;}
+
+  .group{margin-top:22px;}
+  .group h3{font-size:14px;font-weight:600;margin-bottom:12px;padding-left:10px;border-left:3px solid var(--red);}
+  .seq{display:flex;gap:10px;align-items:center;flex-wrap:wrap;}
+  .station{border:1px solid var(--line);border-radius:10px;padding:10px 14px;background:#fff;min-width:150px;}
+  .station .no{display:inline-flex;width:20px;height:20px;border-radius:50%;background:var(--blue);color:#fff;font-size:12px;align-items:center;justify-content:center;margin-right:6px;}
+  .station .code{color:var(--blue);font-weight:700;}
+  .station .name{margin-top:4px;color:var(--ink);}
+  .station .grip{float:right;color:var(--gray-2);letter-spacing:1px;}
+  .arrow-x{color:var(--gray-2);}
+
+  .stats{display:flex;gap:24px;margin-top:14px;color:var(--gray);font-size:13px;}
+  .stats b{color:var(--ink);}
+
+  .chips{display:flex;gap:8px;flex-wrap:wrap;}
+  .chip{border-radius:6px;padding:4px 10px;font-size:13px;background:#F2F3F5;color:var(--ink);}
+
+  .foot{margin-top:26px;display:flex;justify-content:flex-end;gap:12px;border-top:1px solid var(--line);padding-top:18px;}
+  .btn{border-radius:8px;padding:9px 18px;font-size:14px;cursor:pointer;border:1px solid transparent;}
+  .btn-primary{background:var(--red);color:#fff;}
+  .btn-ghost{background:#fff;border-color:var(--line);color:var(--ink);}
+  .link{color:var(--blue);cursor:pointer;}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <aside class="side">
+    <div class="logo"><img src="../标签/DAIMON_ROBOTICS_logo.png" alt="DAIMON ROBOTICS"></div>
+    <nav class="menu">
+      <div class="mi"><span class="ic">⌂</span>主管看板</div>
+      <div class="mi"><span class="ic">▤</span>工单管理</div>
+      <div class="mi"><span class="ic">♧</span>站点过站 <span class="arrow">▾</span></div>
+      <div class="mi"><span class="ic">▣</span>包装出库</div>
+      <div class="mi"><span class="ic">⟳</span>数据追溯</div>
+      <div class="mi"><span class="ic">⚠</span>不良处置</div>
+      <div class="menu-group">物料管理</div>
+      <div class="mi sub"><span class="ic">▥</span>产品资料</div>
+      <div class="mi sub"><span class="ic">⇪</span>SN 批量建档</div>
+      <div class="menu-group">系统管理</div>
+      <div class="mi sub"><span class="ic">⚙</span>工艺管理</div>
+      <div class="mi active sub"><span class="ic">⊞</span>流程模板</div>
+    </nav>
+  </aside>
+
+  <section class="main">
+    <header class="topbar">
+      <div class="titles">
+        <h1>流程模板管理</h1>
+        <div class="crumbs">系统管理 / 流程模板</div>
+      </div>
+      <div class="right">
+        <div class="search">搜索模板名称或适用系列</div>
+        <div class="bell">🔔</div>
+        <div class="admin"><div class="avatar">管</div>管理员 ▾</div>
+      </div>
+    </header>
+
+    <div class="content">
+
+      <div class="notice">
+        模板用于同类产品快速套用工艺路线。修改模板后递增版本号；已套用旧版本的产品不受影响，需重新套用才会更新。
+      </div>
+
+      <div class="panes">
+
+        <!-- 模板列表 -->
+        <div class="list">
+          <div class="list-head">
+            <div class="search">按名称 / 系列筛选</div>
+          </div>
+          <button class="btn btn-ghost" style="width:100%;margin-bottom:14px;">＋ 新建模板</button>
+
+          <div class="tpl active">
+            <div class="row1"><span class="name">夹爪主线</span><span class="ver cur">V2</span><span class="status on">● 启用</span></div>
+            <div class="meta">适用系列：夹爪模组 · 4 个站点</div>
+            <div class="sub">admin · 2026-12-01 10:24 更新</div>
+          </div>
+
+          <div class="tpl">
+            <div class="row1"><span class="name">夹爪主线</span><span class="ver">V1</span><span class="status off">○ 停用</span></div>
+            <div class="meta">适用系列：夹爪模组 · 3 个站点</div>
+            <div class="sub">admin · 2026-11-25 11:30 更新</div>
+          </div>
+
+          <div class="tpl">
+            <div class="row1"><span class="name">数采背包主线</span><span class="ver cur">V1</span><span class="status on">● 启用</span></div>
+            <div class="meta">适用系列：数采背包 · 3 个站点</div>
+            <div class="sub">李工 · 2026-11-27 14:40 更新</div>
+          </div>
+
+          <div class="tpl">
+            <div class="row1"><span class="name">返修专用线</span><span class="ver">V1</span><span class="status off">○ 停用</span></div>
+            <div class="meta">适用系列：通用 · 2 个站点</div>
+            <div class="sub">张工 · 2026-11-20 09:05 更新</div>
+          </div>
+        </div>
+
+        <!-- 模板详情 -->
+        <div class="detail">
+          <div class="detail-head">
+            <button class="back">← 返回</button>
+            <h2>夹爪主线 · V2</h2>
+            <span class="status on" style="color:var(--green);font-size:13px;">● 启用中</span>
+          </div>
+
+          <div class="form-grid">
+            <div class="field"><label>模板名称</label><input value="夹爪主线"></div>
+            <div class="field"><label>适用产品系列</label><select><option>夹爪模组</option><option>数采背包</option><option>通用</option></select></div>
+            <div class="field"><label>版本号</label><input value="V2" readonly></div>
+            <div class="field"><label>状态</label><select><option>启用</option><option>停用</option></select></div>
+            <div class="field full"><label>来源</label><input value="由工艺主线「夹爪主线」另存为模板" readonly></div>
+          </div>
+
+          <div class="group">
+            <h3>模板站点序列</h3>
+            <div class="seq">
+              <div class="station"><span class="grip">⋮⋮</span><span class="no">1</span><span class="code">OP10</span><div class="name">夹爪测试</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station"><span class="grip">⋮⋮</span><span class="no">2</span><span class="code">OP20</span><div class="name">外参标定</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station"><span class="grip">⋮⋮</span><span class="no">3</span><span class="code">OP30</span><div class="name">数采测试</div></div>
+              <span class="arrow-x">→</span>
+              <div class="station"><span class="grip">⋮⋮</span><span class="no">4</span><span class="code">PK10</span><div class="name">包装入库站</div></div>
+            </div>
+            <div class="stats">
+              <span>不良代码 <b>3</b> 项</span>
+              <span>工艺参数 <b>1</b> 项</span>
+              <span>关联资源 <b>2</b> 项</span>
+              <span>已套用产品 <b>6</b> 个 <span class="link">查看套用记录</span></span>
+            </div>
+          </div>
+
+          <div class="group">
+            <h3>模板内含不良代码</h3>
+            <div class="chips">
+              <span class="chip">NG-02 装配偏移</span>
+              <span class="chip">NG-11 外观划伤</span>
+              <span class="chip">NG-07 标定超差</span>
+            </div>
+          </div>
+
+          <div class="foot">
+            <button class="btn btn-ghost">另存为新版本</button>
+            <button class="btn btn-ghost">返回列表</button>
+            <button class="btn btn-primary">保存模板</button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</div>
+</body>
+</html>

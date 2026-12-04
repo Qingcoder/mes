@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-canvas-width="390" data-canvas-height="820">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>手机端首页 · 五大入口分块</title>
+<style>
+  :root{
+    --red:#E61736; --red-bg:#FDECEE; --red-line:#F7B9C4;
+    --ink:#1F2329; --gray:#646A73; --gray-2:#8F959E;
+    --line:#E5E6EB; --bg:#F5F6F8; --card:#FFFFFF;
+    --blue:#2B6CB0; --blue-bg:#EAF2FB;
+    --green:#16A34A; --amber:#D97706;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;}
+  body{font-family:"Microsoft YaHei","PingFang SC",system-ui,sans-serif;background:#E9EBEE;color:var(--ink);font-size:14px;display:flex;justify-content:center;padding:28px 0;}
+  .phone{width:390px;background:var(--bg);border-radius:28px;box-shadow:0 18px 50px rgba(0,0,0,.18);overflow:hidden;display:flex;flex-direction:column;min-height:780px;}
+
+  /* 顶部品牌条 */
+  .brand{display:flex;align-items:center;gap:10px;padding:16px 18px 10px;}
+  .brand img{height:28px;}
+  .brand .name{font-weight:700;font-size:15px;}
+  .brand .avatar{margin-left:auto;width:34px;height:34px;border-radius:50%;background:#D9DEE5;color:#fff;display:flex;align-items:center;justify-content:center;font-size:14px;}
+
+  /* 问候 */
+  .hello{padding:6px 18px 12px;}
+  .hello h1{font-size:19px;font-weight:700;}
+  .hello .sub{color:var(--gray);font-size:12px;margin-top:4px;}
+  .station-chip{display:inline-flex;align-items:center;gap:6px;margin-top:8px;background:var(--blue-bg);color:var(--blue);border-radius:8px;padding:6px 10px;font-size:12px;}
+
+  /* 扫码大按钮 */
+  .scan{margin:4px 18px 16px;display:flex;align-items:center;gap:10px;border:1.5px solid var(--red-line);background:#fff;border-radius:14px;padding:14px 16px;color:var(--red);}
+  .scan .ic{font-size:20px;}
+  .scan .t{font-weight:600;}
+  .scan .d{font-size:11px;color:var(--gray-2);margin-top:2px;}
+  .scan .arrow{margin-left:auto;color:var(--gray-2);}
+
+  /* 功能网格 */
+  .grid{flex:1;padding:0 18px;display:grid;grid-template-columns:1fr 1fr;gap:12px;align-content:start;}
+  .entry{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:15px;position:relative;}
+  .entry.wide{grid-column:span 2;display:flex;align-items:center;gap:14px;}
+  .entry .ico{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:22px;background:var(--red-bg);}
+  .entry .t{font-weight:700;font-size:15px;margin-top:10px;}
+  .entry.wide .t{margin-top:0;}
+  .entry .d{color:var(--gray-2);font-size:11px;margin-top:4px;line-height:1.5;}
+  .entry .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+  .entry .tags span{font-size:11px;color:var(--gray);background:#F2F3F5;border-radius:6px;padding:3px 8px;}
+  .badge{position:absolute;top:12px;right:12px;min-width:18px;height:18px;border-radius:9px;background:var(--red);color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px;}
+  .entry.wide .badge{position:static;margin-left:auto;}
+
+  /* 底部导航 */
+  .tabbar{display:flex;border-top:1px solid var(--line);background:#fff;padding:8px 0 14px;}
+  .tab{flex:1;text-align:center;color:var(--gray-2);font-size:11px;}
+  .tab .ti{font-size:20px;}
+  .tab.active{color:var(--red);font-weight:600;}
+
+  .note{margin:0 18px 16px;color:var(--gray-2);font-size:11px;line-height:1.6;}
+</style>
+</head>
+<body>
+<div class="phone">
+
+  <div class="brand">
+    <img src="https://aka.doubaocdn.com/s/PcDqHhVw81" alt="DAIMON ROBOTICS">
+    <span class="name">戴盟生产管理平台</span>
+    <div class="avatar">卢</div>
+  </div>
+
+  <div class="hello">
+    <h1>早上好，卢嘉豪</h1>
+    <div class="sub">夹爪测试员 · 今日本站 通过 0 · 不良 0</div>
+    <div class="station-chip">📍 当前站点：OP20 · V2.5外参标定</div>
+  </div>
+
+  <div class="scan">
+    <div class="ic">📷</div>
+    <div><div class="t">扫码 / 输入序列号</div><div class="d">扫描 16 位 SN 后回车，进入过站</div></div>
+    <div class="arrow">›</div>
+  </div>
+
+  <div class="grid">
+
+    <div class="entry">
+      <div class="badge">3</div>
+      <div class="ico">🔧</div>
+      <div class="t">过站作业</div>
+      <div class="d">本站当前工单的过站、返修与装箱</div>
+      <div class="tags"><span>站点作业</span><span>返修回站</span><span>装箱出库</span></div>
+    </div>
+
+    <div class="entry">
+      <div class="ico">📋</div>
+      <div class="t">工单与 SN</div>
+      <div class="d">接单、建档、换标与在制查询</div>
+      <div class="tags"><span>工单列表</span><span>SN 建档</span><span>换标</span></div>
+    </div>
+
+    <div class="entry">
+      <div class="badge">1</div>
+      <div class="ico">⚠️</div>
+      <div class="t">质量不良</div>
+      <div class="d">不良上报、代码选择与返修队列</div>
+      <div class="tags"><span>不良上报</span><span>返修队列</span><span>NCR</span></div>
+    </div>
+
+    <div class="entry">
+      <div class="ico">🔍</div>
+      <div class="t">扫码追溯</div>
+      <div class="d">按 SN / 箱号查询过站履历</div>
+      <div class="tags"><span>SN 查询</span><span>箱号查询</span><span>履历</span></div>
+    </div>
+
+    <div class="entry wide">
+      <div class="ico">👤</div>
+      <div>
+        <div class="t">个人中心</div>
+        <div class="d">我的资料、登录二维码、切换账号与站点</div>
+      </div>
+      <div class="badge">›</div>
+    </div>
+
+  </div>
+
+  <div class="note">说明：人员 / 角色 / 工艺 / 设备 / 物料 / 环境等管理配置统一在后台管理端，不进入手机端首页。</div>
+
+  <div class="tabbar">
+    <div class="tab active"><div class="ti">⌂</div>首页</div>
+    <div class="tab"><div class="ti">📷</div>扫码</div>
+    <div class="tab"><div class="ti">👤</div>我的</div>
+  </div>
+
+</div>
+</body>
+</html>

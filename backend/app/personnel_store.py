@@ -93,7 +93,7 @@ def effective_permissions(db, username: str, role: str) -> List[str]:
 
 def assignable_permission_codes() -> set[str]:
     """人员可覆盖的权限：六个模块父权限 + 功能树中的已登记子权限。"""
-    codes = set(MODULE_PARENT_PERMISSIONS)
+    codes = set(MODULE_PARENT_PERMISSIONS) | {"sn:freeze"}
     for module in function_tree_store.load_module_registry().get("modules", []):
         for child in function_tree_store._module_children(str(module.get("key") or "")):
             code = str(child.get("permission") or "").strip()

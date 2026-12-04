@@ -47,6 +47,13 @@
   line-height: inherit;
 }
 :where(button, select) { cursor: pointer; }
+td, .field-value, .detail-value, .mono, .kv-line b, .table-scroll td, [data-copyable] {
+  -webkit-user-select: text; user-select: text;
+}
+/* 禁选仅限交互控件：按钮 / 图标 / 头像 / 菜单装饰 / 拖拽手柄 */
+button, .icon, .avatar, .nav-decor, [draggable="true"], .handle, .st-step-icon {
+  -webkit-user-select: none; user-select: none;
+}
 :where(button) { -webkit-user-select: none; user-select: none; }
 :where(textarea) { resize: vertical; }
 :where(input, select, textarea):disabled { cursor: not-allowed; }
@@ -71,8 +78,8 @@
 
 /* 文字选中蓝底：仅影响视觉，不改剪贴板内容；
    剪贴板中的来源链接/富文本标题由 copy 事件拦截另行处理。 */
-::selection { background: transparent; color: inherit; text-shadow: none; }
-::-moz-selection { background: transparent; color: inherit; text-shadow: none; }
+::selection { background: var(--dm-red-50, #FDECEA); color: var(--dm-text-1, #2B2E31); text-shadow: none; }
+::-moz-selection { background: var(--dm-red-50, #FDECEA); color: var(--dm-text-1, #2B2E31); text-shadow: none; }
 
 :where(a, button, input, select, textarea, summary, [tabindex]):focus {
   outline: none;
